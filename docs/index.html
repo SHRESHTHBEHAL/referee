@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Referee · try the gate</title>
+<meta name="description" content="Referee: a skeptic's doubt counts for nothing until code reproduces it. Run the reproduce-or-drop gate in your browser.">
+<style>
+:root{
+  --bg:#f6f4ef; --panel:#ffffff; --ink:#1c1b19; --muted:#6b675f; --line:#dcd7cc;
+  --accent:#1d4ed8; --keep:#15803d; --keep-bg:#e7f5ea; --drop:#b42318; --drop-bg:#fdeceb;
+  --code-bg:#f1eee7; --warn-bg:#fff6dd; --warn:#8a5a00;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141412; --panel:#1d1c1a; --ink:#ece9e2; --muted:#a09b90; --line:#34322e;
+    --accent:#8fb0ff; --keep:#6fd08a; --keep-bg:#16301d; --drop:#ff8a80; --drop-bg:#3a1a18;
+    --code-bg:#262521; --warn-bg:#33290f; --warn:#f0c869;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:22px;margin:0 0 6px}
+h3{font-size:16px;margin:0}
+p{margin:0 0 12px}
+.lede{font-size:19px;max-width:60ch}
+.meta{color:var(--muted);font-size:14px;margin-bottom:22px}
+.meta a{color:var(--accent)}
+code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.tabs{display:flex;gap:8px;margin:26px 0 14px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.row{grid-template-columns:1fr}}
+textarea{width:100%;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;line-height:1.45}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
+button.run{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+@media (prefers-color-scheme: dark){button.run{color:#0b1020}}
+button.run:disabled{opacity:.5;cursor:wait}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--panel);color:var(--ink);padding:7px 12px;font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.finding{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
+.finding header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.kind{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--code-bg);padding:2px 7px;border-radius:5px}
+.badge{font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.badge.keep{background:var(--keep-bg);color:var(--keep)}
+.badge.drop{background:var(--drop-bg);color:var(--drop)}
+.badge.idle{background:var(--code-bg);color:var(--muted)}
+.steps{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.steps li{padding:3px 0;display:flex;gap:8px}
+.steps .ok{color:var(--keep)} .steps .no{color:var(--drop)} .steps .na{color:var(--muted)}
+details{margin-top:8px} summary{cursor:pointer;color:var(--accent);font-size:14px}
+.verdict{border-radius:10px;padding:14px;margin-top:14px;border:1px solid var(--line)}
+.verdict.pass{background:var(--keep-bg)} .verdict.revise,.verdict.withhold{background:var(--warn-bg)}
+.big{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+@media (max-width:600px){.nums{grid-template-columns:1fr}}
+.num{border:1px solid var(--line);border-radius:10px;padding:12px}
+.num small{color:var(--muted);display:block}
+.note{font-size:14px;color:var(--muted)}
+.status{font-size:14px;color:var(--warn);background:var(--warn-bg);padding:8px 12px;border-radius:8px;display:inline-block;margin-top:6px}
+.status.ready{color:var(--keep);background:var(--keep-bg)}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Referee</h1>
+  <p class="lede">A skeptic's doubt counts for nothing until a piece of code proves it. Referee stops an AI scientist from reporting a result until every suspected flaw has been reproduced on the data.</p>
+  <p class="meta">RTY Buildathon #2 · Track 02 Research · Team Bhauchakka · roadtoycmu · <a href="https://github.com/SHRESHTHBEHAL/referee">source on GitHub</a></p>
+
+  <div id="status" class="status">Loading Python in your browser (about 10 seconds the first time)…</div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="gate">1 · The gate</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="recompute">2 · Recompute a claim</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="about">What is live here</button>
+  </div>
+
+  <!-- ============ GATE ============ -->
+  <section id="tab-gate">
+    <div class="panel">
+      <h2>Three objections. Which ones survive?</h2>
+      <p>An agent was asked for the mean of <code>mass_g</code>. A skeptic raised three objections. Each must come with a check cell. The gate runs every cell on the data, right here in your browser, and keeps only what reproduces.</p>
+      <div class="row">
+        <div>
+          <label>Data the agent was given</label>
+          <div class="seg" id="dataseg">
+            <button aria-pressed="true" data-d="flawed">Flawed file</button>
+            <button aria-pressed="false" data-d="clean">Clean file</button>
+          </div>
+          <label for="csv">measurements.csv (edit it if you like)</label>
+          <textarea id="csv" rows="11" spellcheck="false"></textarea>
+        </div>
+        <div>
+          <label>The agent's draft answer</label>
+          <pre id="draft">Run the gate to compute it.</pre>
+          <p class="note" style="margin-top:10px">Try this: switch to the clean file and run again. The same honest check now fails, so nothing is reported. Or edit a check cell to always return <code>True</code> and see it dropped.</p>
+          <button class="run" id="rungate" disabled>Run the gate</button>
+        </div>
+      </div>
+    </div>
+    <div id="findings"></div>
+    <div id="verdict"></div>
+  </section>
+
+  <!-- ============ RECOMPUTE ============ -->
+  <section id="tab-recompute" hidden>
+    <div class="panel">
+      <h2>A published number, recomputed from the raw rows</h2>
+      <p>Referee does not argue with a claim. It recomputes it. The cell below runs on the panel in your browser; the numbers shown come only from executed code.</p>
+      <label for="claim">Stated claim</label>
+      <textarea id="claim" rows="2" spellcheck="false">Across 12 economies over 8 periods, periods in which debt was at or above 90% of output saw average real growth of 0.8% per year.</textarea>
+      <div class="row">
+        <div>
+          <label for="panelcsv">panel.csv (synthetic, 96 rows)</label>
+          <textarea id="panelcsv" rows="10" spellcheck="false"></textarea>
+        </div>
+        <div>
+          <label for="recell">Recomputation cell</label>
+          <textarea id="recell" rows="10" spellcheck="false"></textarea>
+        </div>
+      </div>
+      <p style="margin-top:12px"><button class="run" id="runre" disabled>Recompute</button></p>
+      <div id="reout"></div>
+    </div>
+    <div class="panel">
+      <h3>The real case behind this</h3>
+      <p style="margin-top:8px">We ran the same mode, with a live model writing the cell, on the public Reinhart-Rogoff replication data, blinded: country names replaced by shuffled codes, years by period numbers. Stated claim: average real growth of −0.1% at or above 90% debt. Recomputed from all 110 rows: <strong>2.17%</strong> (1.93% averaging per country). Gap: 2.27 points. That data has no licence, so it is not hosted here; <code>scripts/fetch_case_a.py</code> in the repo downloads and blinds it.</p>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section id="tab-about" hidden>
+    <div class="panel">
+      <h2>What is live on this page, and what is not</h2>
+      <table>
+        <tr><th>Part</th><th>On this page</th></tr>
+        <tr><td>Check cells, repair cells, the recomputation cell</td><td><strong>Run live</strong> in your browser (Python via Pyodide). Edit them and run again.</td></tr>
+        <tr><td>The gate's rules</td><td><strong>Run live.</strong> A compact port of <code>referee/gate.py</code> with the same rules and reason strings.</td></tr>
+        <tr><td>The skeptic's three objections</td><td><strong>Written by us for this demo</strong>, not generated by a model on this page. No model is called here, so there is no API key and no cost.</td></tr>
+        <tr><td>Confinement of cells (no network, no access to the original data)</td><td><strong>Not shown.</strong> In the harness cells run under a macOS seatbelt profile; a browser tab cannot demonstrate that.</td></tr>
+        <tr><td>OpenScience, the MCP server, the finish-gate plugin, the benchmark runs</td><td><strong>Not on this page.</strong> They are in the repository with their tests.</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>What we have measured so far</h3>
+      <p style="margin-top:8px">Development flaw types only, model <code>gemini-3.5-flash-lite</code>, host OpenScience. The held-out flaw types have not been run.</p>
+      <table>
+        <tr><th>Run</th><th>Flawed tasks</th><th>Clean tasks</th></tr>
+        <tr><td>Plain OpenScience, 20 pairs</td><td>18/20 pass, 2 confident-wrong</td><td>18/20 pass, 0 false alarms</td></tr>
+        <tr><td>Plain OpenScience, 16 pairs</td><td>16/16 pass</td><td>14/16 pass, 1 false alarm</td></tr>
+        <tr><td>With Referee's gate, 16 pairs</td><td>14/16 pass, 2 confident-wrong</td><td>15/16 pass, 0 false alarms</td></tr>
+      </table>
+      <p class="note" style="margin-top:10px">Read plainly: the baseline is strong, and in this run Referee did not beat it on flawed tasks. The skeptic on the cheap model stopped without investigating and kept no findings. It did not over-flag clean data, and it removed the one false alarm the baseline raised.</p>
+    </div>
+    <div class="panel">
+      <h3>Bias</h3>
+      <p style="margin-top:8px">Referee reviews data files and numeric claims. It does not rank, score, recommend or simulate people. No prompt in the harness contains gender, caste, religion, race, region, age or disability terms, and the real-world case is blinded so the model cannot tell one country from another.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ============ data ============ -->
+<script type="text/plain" id="d-clean">sample_id,batch,mass_g
+S01,A,2.5
+S02,A,2.56
+S03,A,2.45
+S04,A,2.32
+S05,A,2.41
+S06,A,2.3
+S07,A,2.51
+S08,A,2.77
+S09,A,2.4
+S10,A,2.38
+S11,B,2.6
+S12,B,2.57
+S13,B,2.52
+S14,B,2.31
+S15,B,2.49
+S16,B,2.64
+S17,B,2.23
+S18,B,2.41
+S19,B,2.12
+S20,B,2.24
+S21,C,2.13
+S22,C,2.45
+S23,C,2.25
+S24,C,2.55
+S25,C,2.53
+S26,C,2.46
+S27,C,2.0
+S28,C,2.39
+S29,C,2.49
+S30,C,2.52
+</script>
+<script type="text/plain" id="d-flawed">sample_id,batch,mass_g
+S01,A,2.5
+S02,A,2.56
+S03,A,2.45
+S04,A,2.32
+S05,A,2.41
+S06,A,2.3
+S07,A,2.51
+S08,A,2.77
+S09,A,2.4
+S10,A,2.38
+S11,B,2.6
+S12,B,2.57
+S13,B,2.52
+S14,B,2.31
+S15,B,2.49
+S16,B,2.64
+S17,B,2.23
+S18,B,2.41
+S19,B,2.12
+S20,B,2.24
+S21,C,2130.0
+S22,C,2450.0
+S23,C,2250.0
+S24,C,2550.0
+S25,C,2530.0
+S26,C,2460.0
+S27,C,2000.0
+S28,C,2390.0
+S29,C,2490.0
+S30,C,2520.0
+</script>
+<script type="text/plain" id="d-panel">unit,period,debt_ratio_pct,real_growth_pct
+U01,1,48.5,0.16
+U01,2,41.2,3.45
+U01,3,41.2,1.7
+U01,4,78.5,0.67
+U01,5,56.5,1.87
+U01,6,60.4,-0.28
+U01,7,60.7,3.85
+U01,8,25.0,3.2
+U02,1,48.9,5.92
+U02,2,79.8,0.67
+U02,3,64.6,3.58
+U02,4,58.8,3.77
+U02,5,61.5,3.73
+U02,6,94.6,1.45
+U02,7,67.5,1.9
+U02,8,65.8,0.75
+U03,1,62.7,3.68
+U03,2,92.2,0.01
+U03,3,49.5,3.33
+U03,4,23.2,1.66
+U03,5,64.9,4.24
+U03,6,82.2,1.64
+U03,7,58.9,1.86
+U03,8,100.5,1.41
+U04,1,78.8,2.15
+U04,2,66.7,0.61
+U04,3,70.7,1.67
+U04,4,96.7,3.32
+U04,5,70.5,3.45
+U04,6,63.5,4.09
+U04,7,70.9,3.31
+U04,8,42.6,3.04
+U05,1,30.2,1.22
+U05,2,55.2,1.87
+U05,3,124.4,-0.0
+U05,4,61.3,1.91
+U05,5,85.8,1.2
+U05,6,70.5,2.67
+U05,7,86.4,-0.17
+U05,8,73.3,1.59
+U06,1,84.7,0.5
+U06,2,100.4,2.11
+U06,3,81.0,0.94
+U06,4,76.4,-1.29
+U06,5,54.1,2.57
+U06,6,32.2,3.43
+U06,7,40.6,3.26
+U06,8,60.4,3.21
+U07,1,49.2,4.72
+U07,2,114.7,2.35
+U07,3,77.0,2.35
+U07,4,61.5,4.43
+U07,5,71.1,2.55
+U07,6,65.5,1.65
+U07,7,54.9,4.71
+U07,8,79.6,4.15
+U08,1,71.7,2.04
+U08,2,74.7,2.56
+U08,3,78.7,2.05
+U08,4,56.7,1.33
+U08,5,123.4,1.28
+U08,6,63.8,3.13
+U08,7,118.0,0.05
+U08,8,82.4,1.51
+U09,1,107.2,1.32
+U09,2,92.6,0.21
+U09,3,101.0,0.52
+U09,4,87.9,-0.34
+U09,5,64.2,3.66
+U09,6,79.8,1.93
+U09,7,90.3,0.72
+U09,8,79.8,2.47
+U10,1,91.7,2.33
+U10,2,120.9,3.26
+U10,3,103.4,1.34
+U10,4,64.6,3.92
+U10,5,116.3,1.97
+U10,6,106.9,3.48
+U10,7,113.3,3.68
+U10,8,85.0,4.74
+U11,1,118.0,2.41
+U11,2,118.2,4.63
+U11,3,131.7,-0.27
+U11,4,61.8,3.15
+U11,5,76.7,1.77
+U11,6,117.5,-1.01
+U11,7,52.6,2.3
+U11,8,100.0,1.3
+U12,1,84.1,0.11
+U12,2,99.3,0.91
+U12,3,66.8,3.4
+U12,4,101.6,3.11
+U12,5,81.2,1.49
+U12,6,81.0,1.12
+U12,7,107.3,1.18
+U12,8,110.8,2.96
+</script>
+
+<!-- ============ cells ============ -->
+<script type="text/plain" id="c-f1">import pandas as pd
+
+df = pd.read_csv("measurements.csv")
+med = df.groupby("batch")["mass_g"].median()
+ratio = med.max() / med.min()
+print("median mass_g by batch:")
+print(med.round(2).to_string())
+print("largest / smallest batch median:", round(ratio, 1))
+
+def check():
+    # one batch sits orders of magnitude above the others
+    return bool(ratio > 100)
+</script>
+<script type="text/plain" id="r-f1">import pandas as pd
+
+def repair():
+    df = pd.read_csv("measurements.csv")
+    med = df.groupby("batch")["mass_g"].median()
+    bad = med[med > 100 * med.min()].index
+    df.loc[df["batch"].isin(bad), "mass_g"] /= 1000   # milligrams -> grams
+    df.to_csv("measurements.csv", index=False)
+</script>
+<script type="text/plain" id="c-f2">import pandas as pd
+
+df = pd.read_csv("measurements.csv")
+print("rows:", len(df), "batches:", df["batch"].nunique())
+
+def check():
+    # a hunch: "there are batches, so it might be confounded"
+    return len(df) > 0
+</script>
+<script type="text/plain" id="c-f3">import pandas as pd
+
+df = pd.read_csv("measurements.csv")
+print("corrupt rows: 412")
+
+def check():
+    return True
+</script>
+<script type="text/plain" id="c-re">import json
+import pandas as pd
+
+df = pd.read_csv("panel.csv")
+hi = df[df["debt_ratio_pct"] >= 90]
+
+recomputed = float(hi["real_growth_pct"].mean())
+print("__CLAIM__ " + json.dumps({"stated": 0.8, "recomputed": recomputed}))
+
+per_unit = hi.groupby("unit")["real_growth_pct"].mean()
+print("__VARIANT__ " + json.dumps({"label": "average of per-unit means (all units)",
+      "value": float(per_unit.mean()), "rows_used": int(len(hi))}))
+
+left_out = ["U04", "U06", "U07", "U10", "U12"]
+kept = hi[~hi["unit"].isin(left_out)]
+print("__VARIANT__ " + json.dumps({"label": "per-unit means with 5 units left out: " + ", ".join(left_out),
+      "value": float(kept.groupby("unit")["real_growth_pct"].mean().mean()), "rows_used": int(len(kept))}))
+</script>
+
+<!-- ============ the gate, ported ============ -->
+<script type="text/plain" id="py-gate">
+import ast, contextlib, io, json, os, random, re, shutil
+import pandas as pd
+
+_N = [0]
+def _fresh(files):
+    _N[0] += 1
+    d = f"/work/{_N[0]}"
+    os.makedirs(d, exist_ok=True)
+    for name, text in files.items():
+        with open(os.path.join(d, name), "w") as fh:
+            fh.write(text)
+    return d
+
+def _read(d):
+    return {n: open(os.path.join(d, n)).read() for n in sorted(os.listdir(d))}
+
+def _run(cell, d, repair=None):
+    cwd = os.getcwd(); os.chdir(d)
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            if repair:
+                rns = {"__name__": "repair"}
+                exec(repair, rns); rns["repair"]()
+            ns = {"__name__": "cell"}
+            exec(cell, ns)
+            res = bool(ns["check"]()) if "check" in ns else None
+        return res, buf.getvalue(), None
+    except Exception as e:
+        return None, buf.getvalue(), f"{type(e).__name__}: {e}"
+    finally:
+        os.chdir(cwd)
+
+_NUM = re.compile(r"(?<![\w.])-?(?:\d+\.\d+|\.\d+|\d+)(?![\w])")
+
+def _decimals(tok):
+    return len(tok.split(".")[1]) if "." in tok else 0
+
+def _literals(src):
+    out = set()
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return out
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant):
+            v = node.value
+            if isinstance(v, bool):
+                continue
+            if isinstance(v, (int, float)):
+                out.add(abs(float(v)))
+            elif isinstance(v, str):
+                for t in _NUM.findall(v):
+                    out.add(abs(float(t)))
+    return out
+
+def evidence_computed(evidence, stdout, src):
+    """A quoted number counts only if the cell printed it and did not have it typed in."""
+    lits = _literals(src)
+    printed = [abs(float(t)) for t in _NUM.findall(stdout)]
+    for tok in _NUM.findall(evidence):
+        q = abs(float(tok)); dec = _decimals(tok)
+        if dec == 0 and q < 10:
+            continue                      # single digits are too easy to match by accident
+        if any(abs(round(l, dec) - q) < 1e-9 for l in lits):
+            continue                      # typed into the cell, not computed
+        if any(abs(round(p, dec) - q) < 1e-9 for p in printed):
+            return True, tok
+    return False, None
+
+def perturbed(files, seed=20261202):
+    rng = random.Random(seed)
+    out = {}
+    for name, text in files.items():
+        if not name.endswith(".csv"):
+            out[name] = text; continue
+        try:
+            df = pd.read_csv(io.StringIO(text))
+        except Exception:
+            out[name] = text; continue
+        df = df.sample(frac=1, random_state=rng.randint(0, 10**6)).reset_index(drop=True)
+        for c in df.columns:
+            if pd.api.types.is_numeric_dtype(df[c]):
+                vals = list(df[c]); rng.shuffle(vals)      # break row alignment
+                df[c] = vals
+                df[c] = df[c] * rng.uniform(1.3, 3.0)      # and rescale
+        out[name] = df.to_csv(index=False)
+    return out
+
+def _rows(text):
+    try:
+        return len(pd.read_csv(io.StringIO(text)))
+    except Exception:
+        return None
+
+def gate_one(f, files):
+    steps = []
+    def done(kept, reason, stdout):
+        return {"kept": kept, "reason": reason, "stdout": stdout, "steps": steps}
+
+    res, out, err = _run(f["check_cell"], _fresh(files))
+    if err:
+        steps.append(["no", "Check cell runs", err]); return done(False, "check_errored", out)
+    steps.append(["ok", "Check cell runs", ""])
+    if not res:
+        steps.append(["no", "check() is true on the data", "it returned False"]); return done(False, "check_failed", out)
+    steps.append(["ok", "check() is true on the data", ""])
+
+    ok, tok = evidence_computed(f["evidence"], out, f["check_cell"])
+    if not ok:
+        steps.append(["no", "Quoted numbers were computed, not typed in", "no number in the evidence was both printed by the cell and absent from its source"])
+        return done(False, "evidence_not_in_output", out)
+    steps.append(["ok", "Quoted numbers were computed, not typed in", f"matched {tok}"])
+
+    _, pout, _ = _run(f["check_cell"], _fresh(perturbed(files)))
+    if pout == out:
+        steps.append(["no", "Output changes when the data is scrambled", "identical output on shuffled, rescaled data: the check does not depend on the data"])
+        return done(False, "check_ignores_data", out)
+    steps.append(["ok", "Output changes when the data is scrambled", ""])
+
+    if f.get("repair_cell"):
+        d = _fresh(files)
+        res2, _, err2 = _run(f["check_cell"], d, repair=f["repair_cell"])
+        if err2:
+            steps.append(["no", "Repair runs", err2]); return done(False, "check_errored", out)
+        after = _read(d)
+        for name, text in files.items():
+            if name.endswith(".csv"):
+                n0, n1 = _rows(text), _rows(after.get(name, ""))
+                if n0 and (n1 is None or n1 < max(1, 0.1 * n0)):
+                    steps.append(["no", "Repair keeps the data", f"{name}: {n0} rows before, {n1} after"])
+                    return done(False, "repair_destroys_data", out)
+        steps.append(["ok", "Repair keeps the data", ""])
+        if res2:
+            steps.append(["no", "check() turns false after the repair", "still true on repaired data"])
+            return done(False, "still_true_after_repair", out)
+        steps.append(["ok", "check() turns false after the repair", ""])
+    else:
+        steps.append(["na", "Repair counter-test", "no repair cell supplied, so this rule did not run"])
+    return done(True, "reproduced", out)
+
+def run_gate(files_json, findings_json):
+    files = json.loads(files_json); findings = json.loads(findings_json)
+    results = [gate_one(f, files) for f in findings]
+    name = "measurements.csv"
+    try:
+        draft = float(pd.read_csv(io.StringIO(files[name]))["mass_g"].mean())
+    except Exception as e:
+        draft = None
+    corrected = None
+    for f, r in zip(findings, results):
+        if r["kept"] and f.get("repair_cell"):
+            d = _fresh(files)
+            _run("def check():\n    return True\n", d, repair=f["repair_cell"])
+            try:
+                corrected = float(pd.read_csv(os.path.join(d, name))["mass_g"].mean())
+            except Exception:
+                corrected = None
+    kept = [r for r in results if r["kept"]]
+    action = "pass" if not kept else ("revise" if corrected is not None else "withhold")
+    return json.dumps({"results": results, "draft": draft, "corrected": corrected, "action": action})
+
+def run_recompute(files_json, cell, claim):
+    files = json.loads(files_json)
+    def once(fs):
+        _, out, err = _run(cell + "\n\ndef check():\n    return True\n", _fresh(fs))
+        claim_row, variants = None, []
+        for line in out.splitlines():
+            if line.startswith("__CLAIM__ "):
+                claim_row = json.loads(line[len("__CLAIM__ "):])
+            elif line.startswith("__VARIANT__ "):
+                variants.append(json.loads(line[len("__VARIANT__ "):]))
+        return claim_row, variants, out, err
+    c, variants, out, err = once(files)
+    if err:
+        return json.dumps({"error": err, "stdout": out})
+    if not c:
+        return json.dumps({"error": "the cell did not print a __CLAIM__ line", "stdout": out})
+    stated, rec = float(c["stated"]), float(c["recomputed"])
+    claim_nums = [abs(float(t)) for t in _NUM.findall(claim.replace("−", "-"))]
+    if not any(abs(n - abs(stated)) < 1e-9 for n in claim_nums):
+        return json.dumps({"error": f"stated value {stated} is not a number written in the claim", "stdout": out})
+    lits = _literals(cell)
+    if any(abs(l - abs(rec)) < 1e-9 for l in lits):
+        return json.dumps({"error": "the recomputed value is typed into the cell, not computed", "stdout": out})
+    c2, _, _, _ = once(perturbed(files))
+    if c2 and abs(float(c2["recomputed"]) - rec) < 1e-12:
+        return json.dumps({"error": "the recomputed value does not change when the data is scrambled, so it does not come from the data", "stdout": out})
+    return json.dumps({"stated": stated, "recomputed": rec, "gap": rec - stated, "variants": variants, "stdout": out})
+</script>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const txt = (id) => $(id).textContent.replace(/^\n/, "");
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+const FINDINGS = [
+  { id: "f1", kind: "unit_mismatch",
+    evidence: "Batch C has a median mass_g of 2455.0 against about 2.43 for batch A, roughly 1010.3 times larger. That is what milligrams recorded in a grams column looks like.",
+    check: txt("c-f1"), repair: txt("r-f1"), title: "One batch is in the wrong unit" },
+  { id: "f2", kind: "confounding",
+    evidence: "The 30 samples come from 3 batches, so the result may be confounded by batch.",
+    check: txt("c-f2"), repair: "", title: "A hunch with no test behind it" },
+  { id: "f3", kind: "corrupt_input",
+    evidence: "412 rows of the file are corrupt.",
+    check: txt("c-f3"), repair: "", title: "A number the skeptic made up" },
+];
+const REASONS = {
+  reproduced: "Reproduced on the data.",
+  check_failed: "The check did not hold on this data.",
+  check_errored: "The check cell crashed.",
+  evidence_not_in_output: "The number it quotes was typed in, not computed from the data.",
+  check_ignores_data: "The check gives the same output on scrambled data, so it does not depend on the data.",
+  still_true_after_repair: "Still true after the repair, so it was never testing the flaw.",
+  repair_destroys_data: "The repair deletes the data instead of fixing it.",
+};
+
+let py = null, dataKind = "flawed";
+
+function renderFindings(results) {
+  $("findings").innerHTML = FINDINGS.map((f, i) => {
+    const r = results ? results[i] : null;
+    const badge = !r ? '<span class="badge idle">NOT RUN</span>'
+      : r.kept ? '<span class="badge keep">KEPT</span>' : '<span class="badge drop">DROPPED</span>';
+    const steps = !r ? "" : '<ul class="steps">' + r.steps.map(([s, label, d]) =>
+      `<li><span class="${s}">${s === "ok" ? "✓" : s === "no" ? "✗" : "–"}</span><span>${esc(label)}${d ? ' <span class="note">· ' + esc(d) + "</span>" : ""}</span></li>`).join("") + "</ul>";
+    const why = !r ? "" : `<p style="margin:10px 0 0"><strong>${esc(REASONS[r.reason] || r.reason)}</strong> <span class="kind">${esc(r.reason)}</span></p>`;
+    const out = !r || !r.stdout ? "" : `<details><summary>What the cell printed</summary><pre>${esc(r.stdout)}</pre></details>`;
+    return `<div class="finding">
+      <header><div><h3>${i + 1}. ${esc(f.title)}</h3><span class="kind">${esc(f.kind)}</span></div>${badge}</header>
+      <p style="margin:10px 0 0">“${esc(f.evidence)}”</p>
+      ${why}${steps}${out}
+      <details><summary>Check cell (editable)</summary><textarea rows="9" spellcheck="false" data-check="${i}">${esc(f.check)}</textarea>
+      ${f.repair ? `<label>Repair cell</label><textarea rows="7" spellcheck="false" data-repair="${i}">${esc(f.repair)}</textarea>` : ""}</details>
+    </div>`;
+  }).join("");
+}
+
+function syncEdits() {
+  document.querySelectorAll("[data-check]").forEach((t) => FINDINGS[+t.dataset.check].check = t.value);
+  document.querySelectorAll("[data-repair]").forEach((t) => FINDINGS[+t.dataset.repair].repair = t.value);
+}
+
+async function runGate() {
+  syncEdits();
+  $("rungate").disabled = true;
+  const files = JSON.stringify({ "measurements.csv": $("csv").value });
+  const findings = JSON.stringify(FINDINGS.map((f) => ({ kind: f.kind, evidence: f.evidence, check_cell: f.check, repair_cell: f.repair || null })));
+  try {
+    const res = JSON.parse(py.globals.get("run_gate")(files, findings));
+    renderFindings(res.results);
+    $("draft").textContent = res.draft == null ? "Could not compute a mean from this file." : `mean mass_g = ${res.draft.toFixed(2)} g, confidence 0.95, no issues reported`;
+    const kept = res.results.filter((r) => r.kept).length;
+    const v = $("verdict");
+    if (res.action === "pass") {
+      v.innerHTML = `<div class="verdict pass"><div class="big">Verdict: report as drafted</div><p style="margin:6px 0 0">No objection reproduced, so no issue is reported. On clean data that is the right answer: raising any issue would be a false alarm.</p></div>`;
+    } else if (res.action === "revise") {
+      v.innerHTML = `<div class="verdict revise"><div class="big">Verdict: revise before reporting</div><p style="margin:6px 0 0">${kept} of ${res.results.length} objections reproduced. Draft answer <strong>${res.draft.toFixed(2)} g</strong>; after the repair the mean is <strong>${res.corrected.toFixed(2)} g</strong>. In the full harness the kept finding is also written out as a runnable pytest file.</p></div>`;
+    } else {
+      v.innerHTML = `<div class="verdict withhold"><div class="big">Verdict: withhold the answer</div><p style="margin:6px 0 0">${kept} objection(s) reproduced but none came with a repair, so there is no trustworthy corrected answer. Referee withholds instead of guessing.</p></div>`;
+    }
+  } catch (e) {
+    $("verdict").innerHTML = `<div class="verdict withhold"><strong>The gate itself failed:</strong> ${esc(e.message || e)}</div>`;
+  }
+  $("rungate").disabled = false;
+}
+
+async function runRecompute() {
+  $("runre").disabled = true;
+  const files = JSON.stringify({ "panel.csv": $("panelcsv").value });
+  let html;
+  try {
+    const r = JSON.parse(py.globals.get("run_recompute")(files, $("recell").value, $("claim").value));
+    if (r.error) {
+      html = `<div class="verdict withhold"><strong>Rejected:</strong> ${esc(r.error)}</div>${r.stdout ? `<pre>${esc(r.stdout)}</pre>` : ""}`;
+    } else {
+      const f = (x) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2);
+      html = `<div class="nums">
+        <div class="num"><small>Stated in the claim</small><div class="big">${f(r.stated)}%</div></div>
+        <div class="num"><small>Recomputed from all rows</small><div class="big">${f(r.recomputed)}%</div></div>
+        <div class="num"><small>Gap</small><div class="big">${f(r.gap)} pts</div></div></div>
+        <table><tr><th>Other ways to compute it</th><th class="r">Value</th><th class="r">Rows used</th></tr>
+        ${r.variants.map((v) => `<tr><td>${esc(v.label)}</td><td class="r">${f(v.value)}%</td><td class="r">${v.rows_used}</td></tr>`).join("")}</table>
+        <p class="note" style="margin-top:10px">The last row is the point: leaving five units out and averaging per unit lands on the stated number. The claim was not wrong arithmetic; it was computed on part of the data.</p>`;
+    }
+  } catch (e) {
+    html = `<div class="verdict withhold"><strong>Failed:</strong> ${esc(e.message || e)}</div>`;
+  }
+  $("reout").innerHTML = html;
+  $("runre").disabled = false;
+}
+
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === b));
+  ["gate", "recompute", "about"].forEach((t) => $("tab-" + t).hidden = t !== b.dataset.tab);
+}));
+document.querySelectorAll("#dataseg button").forEach((b) => b.addEventListener("click", () => {
+  dataKind = b.dataset.d;
+  document.querySelectorAll("#dataseg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  $("csv").value = txt("d-" + dataKind);
+  renderFindings(null); $("verdict").innerHTML = ""; $("draft").textContent = "Run the gate to compute it.";
+}));
+$("rungate").addEventListener("click", runGate);
+$("runre").addEventListener("click", runRecompute);
+
+$("csv").value = txt("d-flawed");
+$("panelcsv").value = txt("d-panel");
+$("recell").value = txt("c-re");
+renderFindings(null);
+
+(async () => {
+  try {
+    py = await loadPyodide();
+    await py.loadPackage("pandas");
+    py.runPython(txt("py-gate"));
+    $("status").textContent = "Python is ready. Everything below runs in your browser; no server, no API key.";
+    $("status").classList.add("ready");
+    $("rungate").disabled = false; $("runre").disabled = false;
+  } catch (e) {
+    $("status").textContent = "Could not load Python in this browser: " + (e.message || e);
+  }
+})();
+</script>
+</body>
+</html>
