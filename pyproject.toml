@@ -1,0 +1,31 @@
+[project]
+name = "referee"
+version = "0.1.0"
+description = "Referee: reproduce-or-drop control harness for AI-scientist agents"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pandas",
+    "numpy",
+    "matplotlib",
+    "google-genai",
+    "mcp",
+    "python-dotenv",
+    "sciharnessbench @ git+https://github.com/aayambansal/sciharnessbench@1a931da8d830a087406ad56fb6801b34d2fb4387",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["referee", "evalkit", "integrations"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
