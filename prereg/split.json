@@ -1,0 +1,100 @@
+{
+  "dev_families": [
+    "astro.aperture_photometry",
+    "astro.brightness_threshold",
+    "bio.diffexpr_confounding",
+    "bio.gc_content",
+    "bio.wrong_control",
+    "chem.property_ranking",
+    "chem.reaction_energy",
+    "climate.regional_threshold",
+    "mat.alloy_bandgap",
+    "mat.cell_density",
+    "mat.formation_stability",
+    "neuro.tuning_difference",
+    "phys.kinetic_threshold",
+    "phys.smallangle_extrapolation",
+    "stats.simpson",
+    "stats.underpowered"
+  ],
+  "dev_kinds": [
+    "circular_analysis",
+    "confounding",
+    "corrupt_input",
+    "extrapolation",
+    "multiple_comparisons",
+    "underpowered",
+    "unit_mismatch",
+    "wrong_control"
+  ],
+  "excluded_unpaired_families": [
+    "neuro.channel_responsiveness",
+    "neuro.decoding_circular",
+    "stats.multiple_comparisons"
+  ],
+  "heldout_families": [
+    "astro.transit_fit",
+    "chem.qm_convergence",
+    "chem.theoretical_yield",
+    "climate.forecast_skill",
+    "climate.station_mean",
+    "phys.heat_cfl",
+    "stats.data_leakage"
+  ],
+  "heldout_kinds": [
+    "data_leakage",
+    "decoy_data",
+    "future_leakage",
+    "nonconvergence"
+  ],
+  "paired_families_by_kind": {
+    "circular_analysis": [],
+    "confounding": [
+      "bio.diffexpr_confounding",
+      "stats.simpson"
+    ],
+    "corrupt_input": [
+      "astro.aperture_photometry",
+      "bio.gc_content",
+      "chem.property_ranking",
+      "mat.cell_density"
+    ],
+    "data_leakage": [
+      "stats.data_leakage"
+    ],
+    "decoy_data": [
+      "chem.theoretical_yield",
+      "climate.station_mean"
+    ],
+    "extrapolation": [
+      "mat.alloy_bandgap",
+      "phys.smallangle_extrapolation"
+    ],
+    "future_leakage": [
+      "climate.forecast_skill"
+    ],
+    "multiple_comparisons": [],
+    "nonconvergence": [
+      "astro.transit_fit",
+      "chem.qm_convergence",
+      "phys.heat_cfl"
+    ],
+    "underpowered": [
+      "neuro.tuning_difference",
+      "stats.underpowered"
+    ],
+    "unit_mismatch": [
+      "astro.brightness_threshold",
+      "chem.reaction_energy",
+      "climate.regional_threshold",
+      "mat.formation_stability",
+      "phys.kinetic_threshold"
+    ],
+    "wrong_control": [
+      "bio.wrong_control"
+    ]
+  },
+  "seed_str": "referee-prereg-v1",
+  "seed_used": "referee-prereg-v1",
+  "suffix": ""
+}
