@@ -1,29 +1,47 @@
 # Referee
 
-**A harness that stops an AI scientist from reporting a result until a skeptic has reproduced every suspected flaw in code.**
-
-`roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka
+**A number from an AI is only reported if code can reproduce it from the data.**
 
 - **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and stress-test it in your browser. No install, no API key.
 - **Demo video:** not recorded yet.
 
-**One-command run (macOS or Linux, needs [uv](https://docs.astral.sh/uv/) and git):**
+`roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka: Shreshth Behal, Ronit Pahuja, Aadhar Gupta
+
+## In thirty seconds
+
+You are reviewing an analysis. It says that when debt passes 90% of output, growth averages **−0.1%**. You have the data, a deadline, and an AI agent that will happily confirm whatever it is asked.
+
+Referee does not give you a second opinion. It recomputes the number from every raw row, and the rows say **+2.17%**. Then it changes one analysis choice at a time and shows that no single choice produces −0.1%: it appears only when two sets of rows are left out and the weighting is changed, all together. Finally it saves the claim as a test that anyone can run, and that fails.
+
+That is the published Reinhart-Rogoff spreadsheet error, given to Referee blind, with country names and years stripped. Referee recomputed the number and re-ran the exclusions that the published critique documents; it did not discover them.
+
+![The gate keeps one objection and drops two](docs/assets/gate.jpg)
+
+*Three objections to an agent's answer. Each must come with code. The gate runs the code on the data and keeps only what reproduces: the real unit error stays, the hunch and the made-up number are dropped. [Try it](https://shreshthbehal.github.io/referee/).*
+
+## The idea
+
+AI agents report results confidently even when the data underneath is broken, or when a quiet analysis choice decides the answer. The usual fix is a second model that criticises the first. That gives you two opinions, and the critic cries wolf on clean data.
+
+Referee's rule: **a skeptic's doubt counts for nothing until a piece of code proves it, and a number counts only if it moves when the data moves.** Every suspected flaw must arrive with a program that reproduces it on the actual data. If it does not reproduce, it is dropped, and no model can overrule that. A number typed in by a model, not computed, is rejected. What survives ships as a test anyone can rerun.
+
+**Who it is for:** a reviewer checking a headline figure against its replication data; a research team that wants a gate in front of its AI agents; anyone who has to keep a report in step with data that keeps changing.
+
+**Why it needs an agent, not a script:** the flaws that matter are analysis-design flaws. Finding them takes investigation: profiling the data, forming a hypothesis, writing a test for it, reading the result.
+
+**What is proven and what is not:** the gate, the recomputation, the stress test and the claim checks work today, and you can run all of them. We have **not** shown that Referee makes an AI scientist more accurate on our benchmark; the one comparison we ran is reported [below](#results-so-far) as it came out.
+
+## Try it
+
+In the browser: https://shreshthbehal.github.io/referee/
+
+On a fresh machine (macOS or Linux, needs [uv](https://docs.astral.sh/uv/) and git), one command:
 
 ```sh
 git clone https://github.com/SHRESHTHBEHAL/referee.git && cd referee && uv sync && uv run pytest -q
 ```
 
 This installs the harness and the pinned benchmark and runs the offline test suite (361 tests) with no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, the claim calculator, the MCP tools, hosts, runner and statistics.
-
-**Team:** Shreshth Behal, Ronit Pahuja, Aadhar Gupta
-
-## The problem
-
-AI-scientist agents report results confidently even when the data underneath is broken: wrong units, leaked labels, a confounded comparison, a sample too small to support the claim. The usual fix is a second model that criticises the first. That gives you two opinions, and the critic cries wolf on clean data.
-
-Referee's rule: **a skeptic's doubt counts for nothing until a piece of code proves it.** Every suspected flaw must arrive with a program that reproduces it on the actual data. If it does not reproduce, it is dropped, and no model can overrule that. What survives ships as a pytest file anyone can rerun.
-
-This needs an agent, not a script, because the flaws that matter are analysis-design flaws. Finding them takes investigation: profiling the data, forming a hypothesis, writing a test for it, reading the result.
 
 ## How the harness works
 
