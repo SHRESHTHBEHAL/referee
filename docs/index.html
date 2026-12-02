@@ -3,123 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Referee · try the gate</title>
-<meta name="description" content="Referee: a skeptic's doubt counts for nothing until code reproduces it. Run the reproduce-or-drop gate in your browser.">
-<style>
-:root{
-  --bg:#f6f4ef; --panel:#ffffff; --ink:#1c1b19; --muted:#6b675f; --line:#dcd7cc;
-  --accent:#1d4ed8; --keep:#15803d; --keep-bg:#e7f5ea; --drop:#b42318; --drop-bg:#fdeceb;
-  --code-bg:#f1eee7; --warn-bg:#fff6dd; --warn:#8a5a00;
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#141412; --panel:#1d1c1a; --ink:#ece9e2; --muted:#a09b90; --line:#34322e;
-    --accent:#8fb0ff; --keep:#6fd08a; --keep-bg:#16301d; --drop:#ff8a80; --drop-bg:#3a1a18;
-    --code-bg:#262521; --warn-bg:#33290f; --warn:#f0c869;
-  }
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:980px;margin:0 auto;padding:28px 16px 64px}
-h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
-h2{font-size:22px;margin:0 0 6px}
-h3{font-size:16px;margin:0}
-p{margin:0 0 12px}
-.lede{font-size:19px;max-width:60ch}
-.meta{color:var(--muted);font-size:14px;margin-bottom:22px}
-.meta a{color:var(--accent)}
-code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
-.tabs{display:flex;gap:8px;margin:26px 0 14px;flex-wrap:wrap}
-.tab{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 14px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
-.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media (max-width:760px){.row{grid-template-columns:1fr}}
-textarea{width:100%;background:var(--code-bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical;line-height:1.45}
-pre{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
-label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
-button.run{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
-@media (prefers-color-scheme: dark){button.run{color:#0b1020}}
-button.run:disabled{opacity:.5;cursor:wait}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{border:0;background:var(--panel);color:var(--ink);padding:7px 12px;font:inherit;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-.finding{border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px}
-.finding header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
-.kind{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--code-bg);padding:2px 7px;border-radius:5px}
-.badge{font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 9px;border-radius:999px;white-space:nowrap}
-.badge.keep{background:var(--keep-bg);color:var(--keep)}
-.badge.drop{background:var(--drop-bg);color:var(--drop)}
-.badge.idle{background:var(--code-bg);color:var(--muted)}
-.steps{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
-.steps li{padding:3px 0;display:flex;gap:8px}
-.steps .ok{color:var(--keep)} .steps .no{color:var(--drop)} .steps .na{color:var(--muted)}
-details{margin-top:8px} summary{cursor:pointer;color:var(--accent);font-size:14px}
-.verdict{border-radius:10px;padding:14px;margin-top:14px;border:1px solid var(--line)}
-.verdict.pass{background:var(--keep-bg)} .verdict.revise,.verdict.withhold{background:var(--warn-bg)}
-.big{font-size:26px;font-weight:800;letter-spacing:-.01em}
-.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
-@media (max-width:600px){.nums{grid-template-columns:1fr}}
-.num{border:1px solid var(--line);border-radius:10px;padding:12px}
-.num small{color:var(--muted);display:block}
-.note{font-size:14px;color:var(--muted)}
-.status{font-size:14px;color:var(--warn);background:var(--warn-bg);padding:8px 12px;border-radius:8px;display:inline-block;margin-top:6px}
-.status.ready{color:var(--keep);background:var(--keep-bg)}
-table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
-td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
-td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
-[hidden]{display:none!important}
-</style>
+<title>Referee — Research evidence lab</title>
+<meta name="description" content="Run Referee's research checks and recompute a claim from source data in your browser.">
+<link rel="stylesheet" href="showcase.css">
 </head>
 <body>
-<main>
-  <h1>Referee</h1>
-  <p class="lede">A skeptic's doubt counts for nothing until a piece of code proves it. Referee stops an AI scientist from reporting a result until every suspected flaw has been reproduced on the data.</p>
-  <p class="meta">RTY Buildathon #2 · Track 02 Research · Team Bhauchakka · roadtoycmu · <a href="https://github.com/SHRESHTHBEHAL/referee">source on GitHub</a></p>
-
-  <div id="status" class="status">Loading Python in your browser (about 10 seconds the first time)…</div>
-
-  <div class="tabs" role="tablist">
-    <button class="tab" role="tab" aria-selected="true" data-tab="gate">1 · The gate</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="recompute">2 · Recompute a claim</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="about">What is live here</button>
+<header class="site-header">
+  <div class="shell topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">R<span>.</span></span> Referee</div>
+    <span class="event">RTY Buildathon / Research</span>
+    <a class="source-link" href="https://github.com/SHRESHTHBEHAL/referee">GitHub source <span aria-hidden="true">↗</span></a>
   </div>
-
-  <!-- ============ GATE ============ -->
-  <section id="tab-gate">
-    <div class="panel">
-      <h2>Three objections. Which ones survive?</h2>
-      <p>An agent was asked for the mean of <code>mass_g</code>. A skeptic raised three objections. Each must come with a check cell. The gate runs every cell on the data, right here in your browser, and keeps only what reproduces.</p>
-      <div class="row">
-        <div>
-          <label>Data the agent was given</label>
-          <div class="seg" id="dataseg">
-            <button aria-pressed="true" data-d="flawed">Flawed file</button>
-            <button aria-pressed="false" data-d="clean">Clean file</button>
-          </div>
-          <label for="csv">measurements.csv (edit it if you like)</label>
-          <textarea id="csv" rows="11" spellcheck="false"></textarea>
-        </div>
-        <div>
-          <label>The agent's draft answer</label>
-          <pre id="draft">Run the gate to compute it.</pre>
-          <p class="note" style="margin-top:10px">Try this: switch to the clean file and run again. The same honest check now fails, so nothing is reported. Or edit a check cell to always return <code>True</code> and see it dropped.</p>
-          <button class="run" id="rungate" disabled>Run the gate</button>
-        </div>
-      </div>
+</header>
+<main class="shell">
+  <section class="hero" aria-labelledby="hero-title">
+    <div>
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> AI RESEARCH HARNESS</p>
+      <h1 id="hero-title">Put the claim<br><em>to the test.</em></h1>
     </div>
-    <div id="findings"></div>
-    <div id="verdict"></div>
+    <div class="hero-side">
+      <p>Referee runs code against the data to decide which objections hold up and whether the answer needs to change.</p>
+      <div id="status" class="status" role="status">Loading Python in your browser…</div>
+    </div>
   </section>
 
-  <!-- ============ RECOMPUTE ============ -->
-  <section id="tab-recompute" hidden>
-    <div class="panel">
-      <h2>A published number, recomputed from the raw rows</h2>
-      <p>Referee does not argue with a claim. It recomputes it. The cell below runs on the panel in your browser; the numbers shown come only from executed code.</p>
-      <label for="claim">Stated claim</label>
-      <textarea id="claim" rows="2" spellcheck="false">Across 12 economies over 8 periods, periods in which debt was at or above 90% of output saw average real growth of 0.8% per year.</textarea>
-      <div class="row">
+  <div class="tabs" role="tablist" aria-label="Referee demo">
+    <button id="nav-gate" class="tab" role="tab" aria-controls="tab-gate" aria-selected="true" data-tab="gate"><span aria-hidden="true">01</span> Review a draft</button>
+    <button id="nav-recompute" class="tab" role="tab" aria-controls="tab-recompute" aria-selected="false" tabindex="-1" data-tab="recompute"><span aria-hidden="true">02</span> Recompute a claim</button>
+    <button id="nav-about" class="tab" role="tab" aria-controls="tab-about" aria-selected="false" tabindex="-1" data-tab="about">Demo scope</button>
+  </div>
+
+  <section id="tab-gate" role="tabpanel" aria-labelledby="nav-gate">
+    <div class="workbench">
+      <div class="controls">
+        <p class="eyebrow">THE REVIEW GATE</p>
+        <h2>Which objections hold up?</h2>
+        <p>A scientist reports the average sample mass. Run three prepared objections on the same measurements.</p>
+        <div class="control-label" id="dataset-label">Dataset</div>
+        <div class="seg" id="dataseg" role="group" aria-labelledby="dataset-label">
+          <button type="button" aria-pressed="true" data-d="flawed">Flawed file</button>
+          <button type="button" aria-pressed="false" data-d="clean">Clean file</button>
+        </div>
+        <button type="button" class="run" id="rungate" disabled>Run the gate <span aria-hidden="true">↗</span></button>
+      </div>
+      <div id="verdict" class="readout" role="status" aria-atomic="true">
+        <p class="eyebrow">GATE VERDICT</p>
+        <h3>Awaiting review</h3>
+        <p>Run the gate to see the draft, the verdict and any corrected result.</p>
+      </div>
+    </div>
+    <div class="section-heading"><h3>Skeptic’s objections</h3><p>Prepared examples · checks run live</p></div>
+    <div id="findings" class="findings"></div>
+    <details class="inspector">
+      <summary>Inspect and edit the dataset</summary>
+      <div class="inspect-content">
+        <label for="csv">measurements.csv</label>
+        <textarea id="csv" rows="11" spellcheck="false"></textarea>
+      </div>
+    </details>
+  </section>
+
+  <section id="tab-recompute" role="tabpanel" aria-labelledby="nav-recompute" hidden>
+    <div class="workbench">
+      <div class="controls">
+        <p class="eyebrow">CLAIM RECOMPUTATION</p>
+        <h2>Does the number follow from the data?</h2>
+        <p>Run the calculation on a synthetic panel, then compare the estimate under different analysis choices.</p>
+        <details class="claim-editor">
+          <summary>View or edit the stated claim</summary>
+          <label class="sr-only" for="claim">Stated claim</label>
+          <textarea id="claim" rows="5" spellcheck="false">Across 12 economies over 8 periods, periods in which debt was at or above 90% of output saw average real growth of 0.8% per year.</textarea>
+        </details>
+        <div class="actions">
+          <button type="button" class="run" id="runre" disabled>Recompute <span aria-hidden="true">↗</span></button>
+          <button type="button" class="secondary" id="fake" disabled>Try a typed-in result</button>
+        </div>
+      </div>
+      <div id="reout" class="readout" role="status" aria-atomic="true">
+        <p class="eyebrow">CLAIM CHECK</p>
+        <h3>Stated growth: +0.80%</h3>
+        <p>Run the check to compute the mean from the rows with debt at or above 90% of output.</p>
+      </div>
+    </div>
+    <div id="revariants" class="panel comparison" hidden></div>
+    <details class="inspector">
+      <summary>Inspect and edit the data and Python</summary>
+      <div class="inspect-content row">
         <div>
           <label for="panelcsv">panel.csv (synthetic, 96 rows)</label>
           <textarea id="panelcsv" rows="10" spellcheck="false"></textarea>
@@ -129,44 +98,47 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
           <textarea id="recell" rows="10" spellcheck="false"></textarea>
         </div>
       </div>
-      <p style="margin-top:12px"><button class="run" id="runre" disabled>Recompute</button></p>
-      <div id="reout"></div>
-    </div>
-    <div class="panel">
-      <h3>The real case behind this</h3>
-      <p style="margin-top:8px">We ran the same mode, with a live model writing the cell, on the public Reinhart-Rogoff replication data, blinded: country names replaced by shuffled codes, years by period numbers. Stated claim: average real growth of −0.1% at or above 90% debt. Recomputed from all 110 rows: <strong>2.17%</strong> (1.93% averaging per country). Gap: 2.27 points. That data has no licence, so it is not hosted here; <code>scripts/fetch_case_a.py</code> in the repo downloads and blinds it.</p>
-    </div>
+    </details>
+    <article class="panel case">
+      <p class="eyebrow">PREVIOUS BLINDED RUN</p>
+      <h3>The Reinhart–Rogoff case</h3>
+      <p>The published figure was <strong>−0.10%</strong>. In a separate run, Referee recomputed <strong>+2.17%</strong> from the raw rows and <strong>+1.93%</strong> with equal country weights. The browser demo uses synthetic data.</p>
+      <div class="case-links"><a href="https://github.com/SHRESHTHBEHAL/referee#results-so-far">Read the run notes <span aria-hidden="true">↗</span></a><a href="https://github.com/SHRESHTHBEHAL/referee/blob/main/docs/features/claim-checks.md">Run a claim as a test <span aria-hidden="true">↗</span></a></div>
+    </article>
   </section>
 
-  <!-- ============ ABOUT ============ -->
-  <section id="tab-about" hidden>
-    <div class="panel">
-      <h2>What is live on this page, and what is not</h2>
-      <table>
-        <tr><th>Part</th><th>On this page</th></tr>
-        <tr><td>Check cells, repair cells, the recomputation cell</td><td><strong>Run live</strong> in your browser (Python via Pyodide). Edit them and run again.</td></tr>
-        <tr><td>The gate's rules</td><td><strong>Run live.</strong> A compact port of <code>referee/gate.py</code> with the same rules and reason strings.</td></tr>
-        <tr><td>The skeptic's three objections</td><td><strong>Written by us for this demo</strong>, not generated by a model on this page. No model is called here, so there is no API key and no cost.</td></tr>
-        <tr><td>Confinement of cells (no network, no access to the original data)</td><td><strong>Not shown.</strong> In the harness cells run under a macOS seatbelt profile; a browser tab cannot demonstrate that.</td></tr>
-        <tr><td>OpenScience, the MCP server, the finish-gate plugin, the benchmark runs</td><td><strong>Not on this page.</strong> They are in the repository with their tests.</td></tr>
-      </table>
-    </div>
-    <div class="panel">
-      <h3>What we have measured so far</h3>
-      <p style="margin-top:8px">Development flaw types only, model <code>gemini-3.5-flash-lite</code>, host OpenScience. The held-out flaw types have not been run.</p>
-      <table>
-        <tr><th>Run</th><th>Flawed tasks</th><th>Clean tasks</th></tr>
-        <tr><td>Plain OpenScience, 20 pairs</td><td>18/20 pass, 2 confident-wrong</td><td>18/20 pass, 0 false alarms</td></tr>
-        <tr><td>Plain OpenScience, 16 pairs</td><td>16/16 pass</td><td>14/16 pass, 1 false alarm</td></tr>
-        <tr><td>With Referee's gate, 16 pairs</td><td>14/16 pass, 2 confident-wrong</td><td>15/16 pass, 0 false alarms</td></tr>
-      </table>
-      <p class="note" style="margin-top:10px">Read plainly: the baseline is strong, and in this run Referee did not beat it on flawed tasks. The skeptic on the cheap model stopped without investigating and kept no findings. It did not over-flag clean data, and it removed the one false alarm the baseline raised.</p>
-    </div>
-    <div class="panel">
-      <h3>Bias</h3>
-      <p style="margin-top:8px">Referee reviews data files and numeric claims. It does not rank, score, recommend or simulate people. No prompt in the harness contains gender, caste, religion, race, region, age or disability terms, and the real-world case is blinded so the model cannot tell one country from another.</p>
-    </div>
+  <section id="tab-about" role="tabpanel" aria-labelledby="nav-about" hidden>
+    <article class="panel">
+      <p class="eyebrow">DEMO SCOPE</p>
+      <h2>What runs here</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Demo scope table">
+        <table><thead><tr><th scope="col">Part</th><th scope="col">On this page</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Checks, repairs and recomputation</th><td>Python runs in the browser via Pyodide. The demo uses a port of the gate rules and editable synthetic data.</td></tr>
+          <tr><th scope="row">Skeptic’s objections</th><td>Written by the team for this demo. The full harness uses a model to investigate and propose checks.</td></tr>
+          <tr><th scope="row">Full harness</th><td>The OpenScience integration, MCP tools, macOS sandbox and benchmark runner are in the repository.</td></tr>
+        </tbody></table>
+      </div>
+    </article>
+    <article class="panel">
+      <h3>Development benchmark</h3>
+      <p>OpenScience and Gemini 3.5 Flash Lite, development flaw types only.</p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Development benchmark results">
+        <table><thead><tr><th scope="col">Run</th><th scope="col">Flawed tasks</th><th scope="col">Clean tasks</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Plain OpenScience, 20 pairs</th><td>18/20 pass, 2 confident-wrong</td><td>18/20 pass, 0 false alarms</td></tr>
+          <tr><th scope="row">Plain OpenScience, 16 pairs</th><td>16/16 pass, 0 confident-wrong</td><td>14/16 pass, 1 false alarm</td></tr>
+          <tr><th scope="row">With Referee’s gate, 16 pairs</th><td>14/16 pass, 2 confident-wrong</td><td>15/16 pass, 0 false alarms</td></tr>
+        </tbody></table>
+      </div>
+      <p class="note">The gated run caught fewer flawed tasks and raised fewer false alarms in the 16-pair comparison. The subsequent skeptic fix has no live benchmark result on this page.</p>
+    </article>
+    <article class="panel">
+      <h3>Bias and blinding</h3>
+      <p>Referee reviews datasets and numeric claims. The historical case used blinded country and period labels.</p>
+    </article>
   </section>
+  <footer>Team Bhauchakka <span>roadtoycmu</span></footer>
 </main>
 
 <!-- ============ data ============ -->
@@ -612,93 +584,175 @@ const REASONS = {
   repair_destroys_data: "The repair deletes the data instead of fixing it.",
 };
 
-let py = null, dataKind = "flawed";
+
+let py = null;
+const gateIdle = $("verdict").innerHTML;
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const signed = (n) => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2);
+
+function metric(label, value, primary) {
+  return '<div class="metric' + (primary ? ' primary' : '') + '"><span>' +
+    esc(label) + '</span><strong>' + esc(value) + '</strong></div>';
+}
+
+function readout(id, label, title, description, extra = "", caution = false) {
+  const node = $(id);
+  node.classList.toggle("caution", caution);
+  node.innerHTML = '<p class="eyebrow">' + esc(label) + '</p><h3>' + esc(title) +
+    '</h3>' + extra + '<p>' + esc(description) + '</p>';
+}
 
 function renderFindings(results) {
-  $("findings").innerHTML = FINDINGS.map((f, i) => {
-    const r = results ? results[i] : null;
+  $("findings").innerHTML = FINDINGS.map((finding, i) => {
+    const r = results?.[i];
     const badge = !r ? '<span class="badge idle">NOT RUN</span>'
       : r.kept ? '<span class="badge keep">KEPT</span>' : '<span class="badge drop">DROPPED</span>';
-    const steps = !r ? "" : '<ul class="steps">' + r.steps.map(([s, label, d]) =>
-      `<li><span class="${s}">${s === "ok" ? "✓" : s === "no" ? "✗" : "–"}</span><span>${esc(label)}${d ? ' <span class="note">· ' + esc(d) + "</span>" : ""}</span></li>`).join("") + "</ul>";
-    const why = !r ? "" : `<p style="margin:10px 0 0"><strong>${esc(REASONS[r.reason] || r.reason)}</strong> <span class="kind">${esc(r.reason)}</span></p>`;
-    const out = !r || !r.stdout ? "" : `<details><summary>What the cell printed</summary><pre>${esc(r.stdout)}</pre></details>`;
-    return `<div class="finding">
-      <header><div><h3>${i + 1}. ${esc(f.title)}</h3><span class="kind">${esc(f.kind)}</span></div>${badge}</header>
-      <p style="margin:10px 0 0">“${esc(f.evidence)}”</p>
-      ${why}${steps}${out}
-      <details><summary>Check cell (editable)</summary><textarea rows="9" spellcheck="false" data-check="${i}">${esc(f.check)}</textarea>
-      ${f.repair ? `<label>Repair cell</label><textarea rows="7" spellcheck="false" data-repair="${i}">${esc(f.repair)}</textarea>` : ""}</details>
-    </div>`;
+    const why = r ? '<p class="why"><strong>' + esc(REASONS[r.reason] || r.reason) + '</strong></p>' : "";
+    const steps = r ? '<details><summary>See how it was checked</summary><ul class="steps">' +
+      r.steps.map(([state, label, detail]) =>
+        '<li><span class="' + state + '" aria-hidden="true">' +
+        (state === "ok" ? "✓" : state === "no" ? "✗" : "–") + '</span><span>' +
+        esc(label) + (detail ? ' <span class="note">· ' + esc(detail) + '</span>' : '') + '</span></li>'
+      ).join("") + '</ul>' + (r.stdout ? '<pre>' + esc(r.stdout) + '</pre>' : '') + '</details>' : '';
+    const repair = finding.repair ?
+      '<label for="repair-' + i + '">Repair cell</label><textarea id="repair-' + i +
+      '" rows="7" spellcheck="false" data-repair="' + i + '">' + esc(finding.repair) + '</textarea>' : '';
+    return '<article class="finding' + (r?.kept ? ' kept' : '') + '"><header><h4>' +
+      esc(finding.title) + '</h4>' + badge + '</header><p class="evidence">' + esc(finding.evidence) +
+      '</p>' + why + steps + '<details><summary>View and edit Python</summary><label for="check-' + i +
+      '">Check cell</label><textarea id="check-' + i + '" rows="8" spellcheck="false" data-check="' +
+      i + '">' + esc(finding.check) + '</textarea>' + repair + '</details></article>';
   }).join("");
 }
 
 function syncEdits() {
-  document.querySelectorAll("[data-check]").forEach((t) => FINDINGS[+t.dataset.check].check = t.value);
-  document.querySelectorAll("[data-repair]").forEach((t) => FINDINGS[+t.dataset.repair].repair = t.value);
+  document.querySelectorAll("[data-check]").forEach((field) => FINDINGS[+field.dataset.check].check = field.value);
+  document.querySelectorAll("[data-repair]").forEach((field) => FINDINGS[+field.dataset.repair].repair = field.value);
 }
 
-async function runGate() {
+function selectDataset(button) {
+  syncEdits();
+  document.querySelectorAll("#dataseg button").forEach((item) =>
+    item.setAttribute("aria-pressed", item === button));
+  $("csv").value = txt("d-" + button.dataset.d);
+  $("verdict").classList.remove("caution");
+  $("verdict").innerHTML = gateIdle;
+  renderFindings(null);
+}
+
+function runGate() {
+  if (!py) return;
   syncEdits();
   $("rungate").disabled = true;
   const files = JSON.stringify({ "measurements.csv": $("csv").value });
-  const findings = JSON.stringify(FINDINGS.map((f) => ({ kind: f.kind, evidence: f.evidence, check_cell: f.check, repair_cell: f.repair || null })));
+  const findings = JSON.stringify(FINDINGS.map((f) => ({
+    kind: f.kind, evidence: f.evidence, check_cell: f.check, repair_cell: f.repair || null,
+  })));
   try {
     const res = JSON.parse(py.globals.get("run_gate")(files, findings));
     renderFindings(res.results);
-    $("draft").textContent = res.draft == null ? "Could not compute a mean from this file." : `mean mass_g = ${res.draft.toFixed(2)} g, confidence 0.95, no issues reported`;
     const kept = res.results.filter((r) => r.kept).length;
-    const v = $("verdict");
-    if (res.action === "pass") {
-      v.innerHTML = `<div class="verdict pass"><div class="big">Verdict: report as drafted</div><p style="margin:6px 0 0">No objection reproduced, so no issue is reported. On clean data that is the right answer: raising any issue would be a false alarm.</p></div>`;
-    } else if (res.action === "revise") {
-      v.innerHTML = `<div class="verdict revise"><div class="big">Verdict: revise before reporting</div><p style="margin:6px 0 0">${kept} of ${res.results.length} objections reproduced. Draft answer <strong>${res.draft.toFixed(2)} g</strong>; after the repair the mean is <strong>${res.corrected.toFixed(2)} g</strong>. In the full harness the kept finding is also written out as a runnable pytest file.</p></div>`;
+    const draft = res.draft == null ? "" : metric("Original draft", res.draft.toFixed(2) + " g", false);
+    if (res.action === "revise") {
+      const facts = '<div class="metrics revision">' + draft + '<span class="arrow" aria-hidden="true">→</span>' +
+        metric("After repair", res.corrected.toFixed(2) + " g", true) + '</div>';
+      readout("verdict", "GATE VERDICT", "Revise before reporting",
+        kept + " of " + res.results.length + " objections reproduced on this data.", facts);
+    } else if (res.action === "pass") {
+      readout("verdict", "GATE VERDICT", "Report as drafted",
+        "None of the " + res.results.length + " objections reproduced.", draft ? '<div class="metrics">' + draft + '</div>' : '');
     } else {
-      v.innerHTML = `<div class="verdict withhold"><div class="big">Verdict: withhold the answer</div><p style="margin:6px 0 0">${kept} objection(s) reproduced but none came with a repair, so there is no trustworthy corrected answer. Referee withholds instead of guessing.</p></div>`;
+      readout("verdict", "GATE VERDICT", "Withhold the answer",
+        kept + " objections reproduced, but the gate could not produce a corrected answer.",
+        draft ? '<div class="metrics">' + draft + '</div>' : '', true);
     }
-  } catch (e) {
-    $("verdict").innerHTML = `<div class="verdict withhold"><strong>The gate itself failed:</strong> ${esc(e.message || e)}</div>`;
+  } catch (error) {
+    renderFindings(null);
+    readout("verdict", "GATE VERDICT", "The review could not run", error.message || String(error), "", true);
+  } finally {
+    $("rungate").disabled = false;
   }
-  $("rungate").disabled = false;
 }
 
-async function runRecompute() {
-  $("runre").disabled = true;
-  const files = JSON.stringify({ "panel.csv": $("panelcsv").value });
-  let html;
+function showVariants(result) {
+  const panel = $("revariants");
+  panel.hidden = !result.variants.length;
+  if (panel.hidden) return;
+  const defaultPanel = $("panelcsv").value === txt("d-panel") && $("recell").value === txt("c-re");
+  const rows = result.variants.map((item) => '<tr><th scope="row">' + esc(item.label) +
+    '</th><td class="r">' + signed(item.value) + '%</td><td class="r">' +
+    signed(item.value - result.recomputed) + ' pts</td><td class="r">' + esc(item.rows_used) + '</td></tr>').join("");
+  panel.innerHTML = '<h3>Change the analysis choice</h3><div class="table-scroll" tabindex="0" role="region" aria-label="Comparison results">' +
+    '<table><thead><tr><th scope="col">Method</th><th scope="col" class="r">Result</th>' +
+    '<th scope="col" class="r">Change from baseline</th><th scope="col" class="r">Rows</th></tr></thead><tbody>' +
+    rows + '</tbody></table></div>' +
+    (defaultPanel ? '<p class="note">Equal unit weights move the estimate by 0.06 points. The sign stays positive.</p>' : '');
+}
+
+function runRecompute(typedIn = false) {
+  if (!py) return;
+  $("runre").disabled = $("fake").disabled = true;
+  $("revariants").hidden = true;
+  const files = JSON.stringify({ "panel.csv": typedIn ? txt("d-panel") : $("panelcsv").value });
+  const cell = typedIn
+    ? txt("c-re").replace('recomputed = float(hi["real_growth_pct"].mean())', "recomputed = 0.8")
+    : $("recell").value;
+  const claim = typedIn ? $("claim").defaultValue : $("claim").value;
   try {
-    const r = JSON.parse(py.globals.get("run_recompute")(files, $("recell").value, $("claim").value));
-    if (r.error) {
-      html = `<div class="verdict withhold"><strong>Rejected:</strong> ${esc(r.error)}</div>${r.stdout ? `<pre>${esc(r.stdout)}</pre>` : ""}`;
-    } else {
-      const f = (x) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(2);
-      html = `<div class="nums">
-        <div class="num"><small>Stated in the claim</small><div class="big">${f(r.stated)}%</div></div>
-        <div class="num"><small>Recomputed from all rows</small><div class="big">${f(r.recomputed)}%</div></div>
-        <div class="num"><small>Gap</small><div class="big">${f(r.gap)} pts</div></div></div>
-        <table><tr><th>Other ways to compute it</th><th class="r">Value</th><th class="r">Rows used</th></tr>
-        ${r.variants.map((v) => `<tr><td>${esc(v.label)}</td><td class="r">${f(v.value)}%</td><td class="r">${v.rows_used}</td></tr>`).join("")}</table>
-        <p class="note" style="margin-top:10px">The last row is the point: leaving five units out and averaging per unit lands on the stated number. The claim was not wrong arithmetic; it was computed on part of the data.</p>`;
+    const result = JSON.parse(py.globals.get("run_recompute")(files, cell, claim));
+    if (result.error) {
+      const detail = typedIn ? "Typed-in result: 0.80%. This example was prepared by the team. " : "";
+      readout("reout", "CLAIM CHECK", "Rejected", detail + result.error, "", true);
+      if (!typedIn && result.stdout) {
+        const output = document.createElement("pre");
+        output.textContent = result.stdout;
+        $("reout").append(output);
+      }
+      return;
     }
-  } catch (e) {
-    html = `<div class="verdict withhold"><strong>Failed:</strong> ${esc(e.message || e)}</div>`;
+    const facts = '<div class="metrics">' + metric("Stated", signed(result.stated) + "%", false) +
+      metric("Recomputed", signed(result.recomputed) + "%", true) +
+      metric("Gap", signed(result.gap) + " pts", false) + '</div>';
+    readout("reout", "CLAIM CHECK", "Recomputed from the data",
+      "The values above come from the executed calculation.", facts);
+    showVariants(result);
+  } catch (error) {
+    readout("reout", "CLAIM CHECK", "The calculation could not run", error.message || String(error), "", true);
+  } finally {
+    $("runre").disabled = $("fake").disabled = false;
   }
-  $("reout").innerHTML = html;
-  $("runre").disabled = false;
 }
 
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === b));
-  ["gate", "recompute", "about"].forEach((t) => $("tab-" + t).hidden = t !== b.dataset.tab);
-}));
-document.querySelectorAll("#dataseg button").forEach((b) => b.addEventListener("click", () => {
-  dataKind = b.dataset.d;
-  document.querySelectorAll("#dataseg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-  $("csv").value = txt("d-" + dataKind);
-  renderFindings(null); $("verdict").innerHTML = ""; $("draft").textContent = "Run the gate to compute it.";
-}));
+function selectTab(tab) {
+  tabs.forEach((item) => {
+    const active = item === tab;
+    item.setAttribute("aria-selected", active);
+    item.tabIndex = active ? 0 : -1;
+    $(item.getAttribute("aria-controls")).hidden = !active;
+  });
+}
+
+tabs.forEach((tab) => {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const i = tabs.indexOf(tab);
+    const next = {ArrowLeft: (i + tabs.length - 1) % tabs.length, ArrowRight: (i + 1) % tabs.length,
+      Home: 0, End: tabs.length - 1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[next]);
+    tabs[next].focus();
+  });
+});
+document.querySelectorAll("#dataseg button").forEach((button) =>
+  button.addEventListener("click", () => selectDataset(button)));
 $("rungate").addEventListener("click", runGate);
-$("runre").addEventListener("click", runRecompute);
+$("runre").addEventListener("click", () => runRecompute());
+$("fake").addEventListener("click", () => runRecompute(true));
+["claim", "panelcsv", "recell"].forEach((id) => $(id).addEventListener("input", () => {
+  readout("reout", "CLAIM CHECK", "Ready to recompute", "Run the check to evaluate your edited inputs.");
+  $("revariants").hidden = true;
+}));
 
 $("csv").value = txt("d-flawed");
 $("panelcsv").value = txt("d-panel");
@@ -710,11 +764,13 @@ renderFindings(null);
     py = await loadPyodide();
     await py.loadPackage("pandas");
     py.runPython(txt("py-gate"));
-    $("status").textContent = "Python is ready. Everything below runs in your browser; no server, no API key.";
+    $("status").textContent = "Browser runtime ready · no API key";
     $("status").classList.add("ready");
-    $("rungate").disabled = false; $("runre").disabled = false;
-  } catch (e) {
-    $("status").textContent = "Could not load Python in this browser: " + (e.message || e);
+    $("rungate").disabled = $("runre").disabled = $("fake").disabled = false;
+  } catch (error) {
+    $("status").textContent = "Python failed to load. Check your connection and refresh.";
+    $("status").classList.add("error");
+    console.error(error);
   }
 })();
 </script>
