@@ -4,7 +4,7 @@
 
 **A number from an AI is only reported if code can reproduce it from the data.**
 
-- **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and stress-test it in your browser. No install, no API key.
+- **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and compare analysis choices in your browser. No install, no API key.
 - **Demo video:** not recorded yet.
 
 `roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka: Shreshth Behal, Ronit Pahuja, Aadhar Gupta
@@ -15,7 +15,7 @@
 
 You are reviewing an analysis. It says that when debt passes 90% of output, growth averages **−0.1%**. You have the data, a deadline, and an AI agent that will happily confirm whatever it is asked.
 
-Referee does not give you a second opinion. It recomputes the number from every raw row, and the rows say **+2.17%**. Then it changes one analysis choice at a time and shows that no single choice produces −0.1%: it appears only when two sets of rows are left out and the weighting is changed, all together. Finally it saves the claim as a test that anyone can run, and that fails.
+Referee does not give you a second opinion. It recomputes the number from every raw row, and the rows say **+2.17%**. Then it changes one analysis choice at a time and shows that no single choice comes close to −0.1%: the nearest, −0.02%, needs two sets of rows left out and the weighting changed, all together. Finally it saves the claim as a test that anyone can run, and that fails.
 
 That is the published Reinhart-Rogoff spreadsheet error, given to Referee blind, with country names and years stripped. Referee recomputed the number and re-ran the exclusions that the published critique documents; it did not discover them.
 
@@ -48,7 +48,7 @@ One real claim, given to Referee blind, with country names and years stripped: *
 | Both left out | +1.69 | 71 |
 | Both left out, every unit counts equally | −0.02 | 71 |
 
-No single choice lands on the stated −0.1; it appears only when both exclusions and per-unit weighting are applied together. Referee re-ran exclusions that were already documented; it did not discover them. Details, and the head-to-head comparison of two papers' methods: [`docs/features/stress-test.md`](docs/features/stress-test.md).
+No single choice lands near the stated −0.1; the closest is −0.02, with both exclusions and per-unit weighting applied together. Referee re-ran exclusions that were already documented; it did not discover them. Details, and the head-to-head comparison of two papers' methods: [`docs/features/stress-test.md`](docs/features/stress-test.md).
 
 Recomputation also uses the calculator as a second opinion: the model describes its calculation, the calculator runs that description, and Referee reports whether the two agree. This cross-check is tested with a scripted model only; it has not yet run with a real one.
 
@@ -246,7 +246,7 @@ Same model, seeds, instruction block and output format on every rung, so the bas
 | Evidence capsules | Writes each kept finding as a runnable pytest file | No | Tested |
 | Claim recomputation | Recomputes a stated number from raw rows | Yes | Ran live on the real case |
 | Calculator cross-check | Re-runs the model's own description of its calculation and reports agreement | No | Tested with a scripted model only |
-| Stress test | One analysis choice at a time: value, difference, observations, sign | No | Tested, runs on the live page |
+| Stress test | One analysis choice at a time: value, difference, observations, sign | No | Tested; runs from the command line, and the live page shows a fixed comparison |
 | Head-to-head | Two papers' methods on the same data, or which rerun is blocked and why | No | Tested |
 | Claim checks | Saved claims re-run in CI: matches, drifted or blocked | No | Tested, CI green |
 | MCP server | Four tools for any MCP-capable agent | Two of four | Tested with the official Python client |
