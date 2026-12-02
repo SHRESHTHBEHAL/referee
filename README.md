@@ -187,6 +187,14 @@ uv run python -m referee.mcp_server --port 8765 --llm gemini:gemini-3.5-flash-li
 
 Point the agent's MCP config at `http://127.0.0.1:8765/mcp`. It gets four tools: `referee_review`, `referee_recompute`, and two that call no model, `referee_stress` and `referee_compare`. With OpenScience, the plugin in `integrations/openscience/` stops the agent from finishing until it has called `referee_review`. Referee's own skeptic runs on Gemini (`--llm gemini:<model-id>`) or on any OpenAI-compatible endpoint (`--llm openai:<model-id>`, with `OPENAI_API_KEY` and optionally `OPENAI_BASE_URL`). Only the Gemini client has been run against a live endpoint; the model interface is one method (`referee/llm.py`).
 
+## OpenScience integration
+
+Referee is an independently built verification add-on for OpenScience, the open-source AI workbench for scientific research from Synthetic Sciences (YC Winter 2026). The OpenScience GitHub repository was created on July 3, 2026. By December 2, roughly five months later, it had about 4,470 stars and 558 forks, and it continues to receive commits and releases. [OpenScience on GitHub](https://github.com/synthetic-sciences/openscience) · [Release history](https://github.com/synthetic-sciences/openscience/releases) · [YC profile](https://www.ycombinator.com/companies/synthetic-sciences)
+
+OpenScience drafts the answer. A finish hook requires it to call Referee before reporting, and Referee runs the skeptic’s Python checks against the data. Findings that reproduce are saved as runnable pytest files, so reviewers can rerun the evidence. [Referee integration](./integrations/openscience)
+
+We use SciHarnessBench to evaluate how OpenScience handles clean and flawed data, with and without Referee. Our next step is to propose the integration to the OpenScience maintainers. [SciHarnessBench](https://github.com/aayambansal/sciharnessbench)
+
 ## How the harness works
 
 ```
