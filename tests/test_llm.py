@@ -1,0 +1,130 @@
+from types import SimpleNamespace
+
+import pytest
+
+from referee.llm import GeminiLLM, LLMResponse, MockLLM, load_llm, parse_json
+from referee.types import Usage
+
+
+def test_mock_replays_in_order():
+    llm = MockLLM(["first", "second"])
+    msgs = [{"role": "user", "content": "hi"}]
+    r1 = llm.complete("sys", msgs)
+    r2 = llm.complete("sys2", msgs, json_mode=True)
+    assert isinstance(r1, LLMResponse)
+    assert (r1.text, r2.text) == ("first", "second")
+    assert len(llm.calls) == 2
+    assert llm.calls[1]["system"] == "sys2"
+    assert llm.calls[1]["messages"] == msgs
+    assert llm.calls[1]["json_mode"] is True
+    assert r1.usage.calls == 1
+
+    fn = MockLLM(lambda system, messages: f"{system}:{len(messages)}")
+    assert fn.complete("s", msgs).text == "s:1"
+
+
+def test_parse_json_strips_fences():
+    assert parse_json('```json {"a":1} ```') == {"a": 1}
+    assert parse_json('```json\n{"a": [1, 2]}\n```') == {"a": [1, 2]}
+    assert parse_json('Here you go: {"a": {"b": 2}} thanks') == {"a": {"b": 2}}
+    assert parse_json("[1, 2]") == [1, 2]
+
+
+def test_parse_json_raises_on_prose():
+    with pytest.raises(ValueError):
+        parse_json("I think the data looks fine, no issues.")
+    with pytest.raises(ValueError):
+        parse_json("")
+
+
+class FakeRateLimit(Exception):
+    def __init__(self):
+        super().__init__("429 RESOURCE_EXHAUSTED")
+        self.code = 429
+
+
+class FakeModels:
+    def __init__(self, failures: int):
+        self.failures = failures
+        self.attempts = 0
+        self.kwargs = []
+
+    def generate_content(self, **kwargs):
+        self.attempts += 1
+        self.kwargs.append(kwargs)
+        if self.attempts <= self.failures:
+            raise FakeRateLimit()
+        return SimpleNamespace(
+            text='{"ok": true}',
+            usage_metadata=SimpleNamespace(
+                prompt_token_count=1000, candidates_token_count=200, thoughts_token_count=300
+            ),
+        )
+
+
+def test_gemini_retries_on_429():
+    models = FakeModels(failures=2)
+    sleeps: list[float] = []
+    llm = GeminiLLM(
+        "some-model-id",
+        price_in=1.0,
+        price_out=2.0,
+        client=SimpleNamespace(models=models),
+        sleep=sleeps.append,
+    )
+    r = llm.complete(
+        "be terse",
+        [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}, {"role": "user", "content": "q2"}],
+        json_mode=True,
+    )
+    assert models.attempts == 3
+    assert len(sleeps) == 2 and sleeps[0] < sleeps[1]
+    assert r.text == '{"ok": true}'
+    assert r.usage.input_tokens == 1000
+    assert r.usage.output_tokens == 500  # candidates + thoughts
+    assert r.usage.cost_usd == pytest.approx(1000 / 1e6 * 1.0 + 500 / 1e6 * 2.0)
+    assert r.usage.calls == 1
+    kw = models.kwargs[-1]
+    assert kw["model"] == "some-model-id"
+    assert [c["role"] for c in kw["contents"]] == ["user", "model", "user"]
+    assert kw["config"].response_mime_type == "application/json"
+
+
+def test_gemini_gives_up_after_max_retries():
+    models = FakeModels(failures=10)
+    llm = GeminiLLM("m", max_retries=2, price_in=0, price_out=0, client=SimpleNamespace(models=models), sleep=lambda s: None)
+    with pytest.raises(FakeRateLimit):
+        llm.complete("s", [{"role": "user", "content": "q"}])
+    assert models.attempts == 3
+
+
+def test_gemini_does_not_retry_client_errors():
+    class BadRequest(Exception):
+        code = 400
+
+    class M:
+        attempts = 0
+
+        def generate_content(self, **kw):
+            M.attempts += 1
+            raise BadRequest()
+
+    llm = GeminiLLM("m", price_in=0, price_out=0, client=SimpleNamespace(models=M()), sleep=lambda s: None)
+    with pytest.raises(BadRequest):
+        llm.complete("s", [{"role": "user", "content": "q"}])
+    assert M.attempts == 1
+
+
+def test_usage_accumulates():
+    a = Usage(input_tokens=1, output_tokens=2, cost_usd=0.5, latency_s=1.0, calls=1)
+    b = Usage(input_tokens=10, output_tokens=20, cost_usd=0.25, latency_s=2.0, calls=2)
+    assert a + b == Usage(input_tokens=11, output_tokens=22, cost_usd=0.75, latency_s=3.0, calls=3)
+    total = Usage()
+    total += a
+    assert total == a
+
+
+def test_load_llm_mock():
+    assert load_llm("mock").name == "mock"
+    with pytest.raises(ValueError):
+        load_llm("openai:whatever")
