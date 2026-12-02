@@ -4,7 +4,7 @@
 
 `roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka
 
-- **Live link:** not hosted yet. Until it is, the one-command run below works on a fresh machine.
+- **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and stress-test it in your browser. No install, no API key.
 - **Demo video:** not recorded yet.
 
 **One-command run (macOS or Linux, needs [uv](https://docs.astral.sh/uv/) and git):**
@@ -13,7 +13,7 @@
 git clone https://github.com/SHRESHTHBEHAL/referee.git && cd referee && uv sync && uv run pytest -q
 ```
 
-This installs the harness and the pinned benchmark and runs the offline test suite (295 tests) with no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, hosts, runner and statistics.
+This installs the harness and the pinned benchmark and runs the offline test suite (361 tests) with no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, the claim calculator, the MCP tools, hosts, runner and statistics.
 
 **Team:** Shreshth Behal, Ronit Pahuja, Aadhar Gupta
 
@@ -44,7 +44,8 @@ evalkit (the only package that imports the benchmark)
 **Tools**
 - A Python code sandbox the skeptic uses to investigate and to prove its findings (`referee/sandbox.py`).
 - Generic data validators: units and scale, time order, duplicates, label leakage, corrupt rows (`referee/validators/`).
-- An MCP server exposing `referee_review` and `referee_recompute` to any MCP-capable agent (`referee/mcp_server.py`).
+- An MCP server exposing four tools to any MCP-capable agent (`referee/mcp_server.py`): `referee_review`, `referee_recompute`, and two that need no model, `referee_stress` and `referee_compare`.
+- A deterministic claim calculator (`referee/claims/`): a claim as a readable spec, re-run with every row or every group counted equally.
 - A finish-gate plugin for OpenScience: the agent cannot finish until it has called Referee (`integrations/openscience/plugin/`).
 
 **Memory**
@@ -72,6 +73,46 @@ evalkit (the only package that imports the benchmark)
 | 3 | + gate (Referee) | Only findings whose cell reproduced |
 
 Same model, seeds, instruction block and output format on every rung, so the baseline cannot lose on formatting.
+
+## Which choice moves the number
+
+Recomputation says how far a stated number is from the data. The stress test says which analysis choice moves it, changing one choice at a time. It is plain pandas with no model, and an agent can call it as a tool.
+
+```sh
+uv run python -m referee.claims.stress examples/claims/synthetic_claim.json examples/claims/synthetic_panel.csv
+```
+
+On the blinded real case, re-running the row exclusions documented in the published critique (Herndon, Ash and Pollin, 2013):
+
+| Setting | Value | Rows |
+|---|---|---|
+| All rows, every row counts equally | +2.17 | 110 |
+| Every unit counts equally | +1.93 | 110 |
+| Early post-war periods left out | +1.92 | 96 |
+| Five units left out | +1.88 | 75 |
+| Both left out | +1.69 | 71 |
+| Both left out, every unit counts equally | −0.02 | 71 |
+
+No single choice lands on the stated −0.1; it appears only when both exclusions and per-unit weighting are applied together. Referee re-ran exclusions that were already documented; it did not discover them. Details, and the head-to-head comparison of two papers' methods: [`docs/features/stress-test.md`](docs/features/stress-test.md).
+
+Recomputation also uses the calculator as a second opinion: the model describes its calculation, the calculator runs that description, and Referee reports whether the two agree. This cross-check is tested with a scripted model only; it has not yet run with a real one.
+
+## A claim becomes a test anyone can run
+
+After a calculation is reviewed, it can be saved as a check: the sentence, the stated number, the calculation, the data file's hash, the value it produced and a tolerance. Re-running a check needs no model and no key. CI re-runs every saved check on each push.
+
+```sh
+uv run python -m referee.claims.check run claims/
+uv run python -m referee.claims.check pytest claims/synthetic-high-debt-growth.json --out tests_generated/
+```
+
+The first reports `matches`, `drifted` or `blocked`. The second writes a pytest file whose claim test fails when the data contradicts the stated number:
+
+```
+AssertionError: stated +0.80 | data says +1.64 | gap +0.84
+```
+
+Details: [`docs/features/claim-checks.md`](docs/features/claim-checks.md).
 
 ## Results so far
 
@@ -101,6 +142,7 @@ What we checked:
 
 - **No protected attributes in any prompt.** We searched every prompt the models see (`referee/prompts.py`, `referee/skeptic.py`, `referee/recompute.py`, `integrations/instruction.py`, `integrations/fallback_host.py`) for gender, caste, religion, race, ethnicity, nationality, age and disability terms. There are none.
 - **The real-world case is blinded by region.** The panel is country-level economic data. Before the model sees it, country names are replaced by shuffled codes (`U01`–`U20`) and years by period numbers, so the model cannot treat one country differently from another. `scripts/fetch_case_a.py` does this, and only the blinded file is placed in the directory the model can read.
+- **It is a test, not a paragraph.** `uv run pytest -q tests/test_bias_guardrails.py` fails if any prompt gains a protected-attribute term, if the unblinded file is written where the model can read it, or if the unit codes follow alphabetical order.
 - **No per-group logic.** Referee never branches on task family, domain or identity; a test (`tests/test_boundaries.py`) enforces that it cannot even import the benchmark that holds those labels.
 
 Not done: a test on data about people. If Referee were pointed at such data, its findings would still have to reproduce in code, but we have not evaluated that case.
