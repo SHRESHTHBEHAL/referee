@@ -306,6 +306,14 @@ The cell runs with a copy of the data directory as the working directory. It mus
   using json.dumps, with both values as plain numbers in the units the claim uses.
 If the cell fails you will be shown the error and may send a corrected cell.
 
+When the quantity is an average over a table, also describe your calculation, in the same reply:
+{"cell": "<python source>", "spec": {"file": "<file name>", "spec": {"measure": "<column averaged>",
+"where": [{"column": "<name>", "op": ">=", "value": <number>}], "weighting": "rows",
+"group": "<column that identifies a unit, or null>"}}}
+"op" is one of >=, >, <=, <, ==, !=, in, not_in. This description is run by a separate calculator and
+compared with what your cell printed; if the two disagree, the disagreement is reported. Describe what
+the cell actually does. Leave "spec" out when the quantity is not a filtered average.
+
 HOW A CELL IS JUDGED (a cell that breaks a rule is rejected like a cell that crashed)
 - "recomputed" must be computed from the files by the cell. It must not be written anywhere
   in the cell's source, neither as a literal nor inside a string. Only "stated" is typed in.

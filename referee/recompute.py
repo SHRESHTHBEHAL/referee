@@ -40,6 +40,9 @@ class Recomputation:
     stdout: str
     variants: list[dict]
     usage: Usage
+    # Deterministic second opinion from referee.claims: does the calculator reach the same number from
+    # the cell's own description of its calculation, and which single choice moves it. None if not run.
+    stress: dict | None = None
 
 
 def _number(value) -> float | None:
@@ -192,6 +195,15 @@ def recompute_claim(
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _second_opinion(spec_payload, data_dir: Path, stated: float, recomputed: float) -> dict | None:
+    """Run the deterministic calculator on the cell's own description. Never raises, never calls a model."""
+    if spec_payload is None:
+        return None
+    from referee.claims.crosscheck import cross_check
+
+    return cross_check(spec_payload, data_dir, stated, recomputed)
+
+
 def _recompute(
     data_dir: Path, claim: str, llm: LLM, max_steps: int, timeout_s: float, perturbed: Path | None
 ) -> Recomputation:
@@ -203,6 +215,7 @@ def _recompute(
     attempts = max(1, max_steps - 1)
     found: tuple[float, float, str] | None = None
     cell = ""
+    spec_payload = None
     problem = "no attempt was made"
     for _ in range(attempts):
         resp = llm.complete(prompts.RECOMPUTE_SYSTEM, messages, json_mode=True)
@@ -210,8 +223,10 @@ def _recompute(
         try:
             val = parse_json(resp.text)
             cell = val.get("cell") if isinstance(val, dict) else None
+            spec_payload = val.get("spec") if isinstance(val, dict) else None
         except ValueError:
             cell = None
+            spec_payload = None
         if isinstance(cell, str) and cell.strip():
             found, problem = _run_claim_cell(cell, data_dir, claim, timeout_s, perturbed)
         else:
@@ -243,4 +258,5 @@ def _recompute(
         stdout=stdout,
         variants=variants,
         usage=usage,
+        stress=_second_opinion(spec_payload, data_dir, stated, recomputed),
     )

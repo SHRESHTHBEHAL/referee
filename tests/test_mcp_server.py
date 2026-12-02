@@ -190,7 +190,7 @@ def test_cli_serves_on_loopback_and_lists_tools():
                 names = anyio.run(tools)
             except Exception:  # noqa: BLE001 - server still starting
                 time.sleep(0.3)
-        assert names == ["referee_recompute", "referee_review"]
+        assert names == ["referee_compare", "referee_recompute", "referee_review", "referee_stress"]
         out = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN"], capture_output=True, text=True)
         if out.returncode == 0:
             assert "127.0.0.1" in out.stdout and "*:" not in out.stdout

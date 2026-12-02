@@ -156,6 +156,46 @@ def do_recompute(data_dir: str, claim: str, *, llm: LLM) -> dict:
         return {"recomputation": None, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _table(data_path: str):
+    import pandas as pd
+
+    path = Path(data_path).expanduser().resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"no such data file: {path.name}")
+    return pd.read_csv(path, sep="\t" if path.suffix.lower() == ".tsv" else ",")
+
+
+def do_stress(data_path: str, claim_json: str | dict) -> dict:
+    """Deterministic: no model call. `claim_json` is {"spec": {...}, "changes": [...], "stated"?: number}."""
+    try:
+        from referee.claims.calc import spec_from_dict
+        from referee.claims.stress import explain, one_at_a_time
+
+        claim = json.loads(claim_json) if isinstance(claim_json, str) else claim_json
+        if not isinstance(claim, dict) or not isinstance(claim.get("spec"), dict):
+            raise ValueError('claim_json must be an object with a "spec" object')
+        changes = [c for c in claim.get("changes") or [] if isinstance(c, dict)]
+        rows = one_at_a_time(spec_from_dict(claim["spec"]), changes, _table(data_path))
+        stated = claim.get("stated")
+        return {"rows": rows, "sentences": explain(rows, stated if isinstance(stated, (int, float)) else None)}
+    except Exception as exc:  # noqa: BLE001 - the agent must always get an answer
+        log.exception("referee_stress failed")
+        return {"rows": None, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def do_compare(data_path: str, paper_a_json: str | dict, paper_b_json: str | dict) -> dict:
+    """Deterministic: no model call. Each paper is a PaperClaim object (see referee/claims/compare.py)."""
+    try:
+        from referee.claims.compare import head_to_head, paper_from_dict
+
+        a = json.loads(paper_a_json) if isinstance(paper_a_json, str) else paper_a_json
+        b = json.loads(paper_b_json) if isinstance(paper_b_json, str) else paper_b_json
+        return {"comparison": head_to_head(paper_from_dict(a), paper_from_dict(b), _table(data_path))}
+    except Exception as exc:  # noqa: BLE001
+        log.exception("referee_compare failed")
+        return {"comparison": None, "error": f"{type(exc).__name__}: {exc}"}
+
+
 async def run_with_progress(ctx, fn: Callable[[], dict], *, interval_s: float) -> dict:
     """Run blocking `fn` in a worker thread, sending a progress notification every interval."""
     done = anyio.Event()
@@ -221,6 +261,34 @@ def build_server(llm: LLM, *, mode: str = "gate", out_root: Path | None = None, 
         res = await run_with_progress(ctx, lambda: do_recompute(data_dir, claim, llm=llm),
                                       interval_s=progress_interval_s)
         return json.dumps(res)
+
+    @server.tool(
+        name="referee_stress",
+        description=(
+            "Stress-test a quantitative claim without a model: re-run a filtered average on the table at "
+            "`data_path`, changing one analysis choice at a time. `claim_json` is "
+            '{"spec": {"measure", "where": [{"column","op","value"}], "weighting": "rows"|"groups", "group", '
+            '"exclude"}, "changes": [{"label", "set": {field: value}}], "stated": number}. Returns each '
+            "setting's value, its difference from the baseline, the observations used, whether the sign "
+            "changed, and sentences built from those numbers. Use it before reporting an average, to see "
+            "which choice your result depends on."
+        ),
+    )
+    async def referee_stress(data_path: str, claim_json: str) -> str:
+        return json.dumps(await anyio.to_thread.run_sync(lambda: do_stress(data_path, claim_json)))
+
+    @server.tool(
+        name="referee_compare",
+        description=(
+            "Compare two papers' claims on the same table at `data_path`, without a model. Each of "
+            "`paper_a_json` and `paper_b_json` is {\"paper\", \"sentence\", \"published\", \"source\", \"outcome\", "
+            "\"unit\", \"spec\"}. Returns each published figure next to its rerun on the shared data, the "
+            "steps from one method to the other one field at a time, and, if the claims cannot be compared, "
+            "which rerun is blocked and why."
+        ),
+    )
+    async def referee_compare(data_path: str, paper_a_json: str, paper_b_json: str) -> str:
+        return json.dumps(await anyio.to_thread.run_sync(lambda: do_compare(data_path, paper_a_json, paper_b_json)))
 
     return server
 
