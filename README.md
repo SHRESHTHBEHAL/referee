@@ -1,5 +1,7 @@
 # Referee
 
+[![Claims reproduce](https://github.com/SHRESHTHBEHAL/referee/actions/workflows/claims.yml/badge.svg)](https://github.com/SHRESHTHBEHAL/referee/actions/workflows/claims.yml)
+
 **A number from an AI is only reported if code can reproduce it from the data.**
 
 - **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and stress-test it in your browser. No install, no API key.
