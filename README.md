@@ -5,7 +5,7 @@
 **A number from an AI is only reported if code can reproduce it from the data.**
 
 - **Live link:** https://shreshthbehal.github.io/referee/ — run the gate, recompute a claim and compare analysis choices in your browser. No install, no API key.
-- **Demo video:** not recorded yet.
+- **Demo video:** https://youtu.be/btpRrsegJDc
 
 `roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka: Shreshth Behal, Ronit Pahuja, Aadhar Gupta
 
