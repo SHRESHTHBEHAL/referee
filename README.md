@@ -13,7 +13,7 @@
 git clone https://github.com/SHRESHTHBEHAL/referee.git && cd referee && uv sync && uv run pytest -q
 ```
 
-This installs the harness and the pinned benchmark and runs 289 offline tests with no API key (verified from a fresh clone: 288 pass, 1 skips because it needs the case A download). The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, hosts, runner and statistics.
+This installs the harness and the pinned benchmark and runs the offline test suite (295 tests) with no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, hosts, runner and statistics.
 
 **Team:** Shreshth Behal, Ronit Pahuja, Aadhar Gupta
 
@@ -86,7 +86,8 @@ Measured on development flaw types only, model `gemini-3.5-flash-lite`, host Ope
 Read plainly:
 
 - **The baseline is strong.** Plain OpenScience was confidently wrong on 2 of 36 flawed development tasks. There is little left for Referee to remove.
-- **Referee did not beat the baseline on flawed tasks in this run; it was slightly worse.** The skeptic on the cheap model stopped after one to three calls without running any code and kept no findings. The gate then removed two correct issues the host had raised itself. A fix (the skeptic must investigate before concluding, and must try to reproduce the host's own issues) is in progress and is not in this repo yet.
+- **Referee did not beat the baseline on flawed tasks in this run; it was slightly worse.** The skeptic on the cheap model stopped after one to three calls without running any code and kept no findings. The gate then removed two correct issues the host had raised itself. The numbers in the table are from before the fix below.
+- **The skeptic has since been fixed, but the fix is not measured live.** It must now run a data-profiling cell and a cell testing the analysis before it may finish, and it must try to reproduce each issue the host raised instead of having it deleted. With a scripted stand-in for the model, both lost "underpowered" tasks end with the issue kept and their clean twins end with nothing reported. We could not re-run the 32 development reviews with the real model because the API key's daily quota ran out, so there is no evidence yet that the fix improves real results or that it adds no false alarms.
 - **Referee did not over-flag clean data**, and removed the one false alarm the baseline raised.
 - **Claim recomputation works on a real case.** Given a blinded panel and the stated claim "average real growth of −0.1% at or above 90% debt", Referee recomputed 2.17% from the raw rows (a gap of 2.27 points; 1.93% with country weighting). This is the published Reinhart-Rogoff spreadsheet error, shown as a recomputation of a known analysis error, not as a discovery.
 

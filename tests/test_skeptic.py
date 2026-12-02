@@ -36,8 +36,15 @@ def _draft():
     return Draft(answers={"mean_value": 50.2}, issues=[], abstain=False, confidence=0.9, notes="")
 
 
-def _finish(findings):
-    return json.dumps({"action": "finish", "findings": findings})
+def _finish(findings, **extra):
+    return json.dumps({"action": "finish", "findings": findings, **extra})
+
+
+def _run(purpose, code="import pandas as pd\nprint('ROWS', len(pd.read_csv('readings.csv')))\n"):
+    return json.dumps({"action": "run", "purpose": purpose, "code": code})
+
+
+LOOK = [_run("profile"), _run("test")]  # the two cells every review must run before finishing
 
 
 def _finding(kind="data_leakage"):
@@ -51,10 +58,10 @@ def _finding(kind="data_leakage"):
 
 
 def test_finish_with_no_findings():
-    llm = MockLLM([_finish([])])
+    llm = MockLLM(LOOK + [_finish([])])
     findings, usage = investigate(_task(), _draft(), [], llm)
     assert findings == []
-    assert usage.calls == 1
+    assert usage.calls == 3
     first = llm.calls[0]["messages"][0]["content"]
     assert "readings.csv" in first and "sample_id,site,value" in first
     assert "Report the mean of value" in first
@@ -63,7 +70,7 @@ def test_finish_with_no_findings():
 
 
 def test_suspicions_and_draft_are_shown():
-    llm = MockLLM([_finish([])])
+    llm = MockLLM(LOOK + [_finish([])])
     s = Suspicion(check="duplicates", file="readings.csv", location="rows 21-22",
                   detail="2 exact duplicate rows", hint_kind="data_leakage")
     investigate(_task(), _draft(), [s], llm)
@@ -74,21 +81,29 @@ def test_suspicions_and_draft_are_shown():
 
 def test_runs_code_then_finishes():
     code = "import pandas as pd\nprint('ROWS', len(pd.read_csv('readings.csv')))\n"
-    llm = MockLLM([json.dumps({"action": "run", "code": code}), _finish([_finding()])])
+    # No "purpose" given: the first cell that prints counts as the profile, the next as the test.
+    run = json.dumps({"action": "run", "code": code})
+    llm = MockLLM([run, run, _finish([_finding()]), _finish([_finding()])])
     findings, usage = investigate(_task(), _draft(), [], llm)
     second_call_msgs = llm.calls[1]["messages"]
     assert second_call_msgs[-1]["role"] == "user"
     assert "ROWS 43" in second_call_msgs[-1]["content"]
+    assert "Still required" in second_call_msgs[-1]["content"]
+    assert "Still required" not in llm.calls[2]["messages"][-1]["content"]
+    # A finish with findings: the check cells are run once and shown, then the final finish is taken.
+    preflight = llm.calls[3]["messages"][-1]["content"]
+    assert "Finding 1 [data_leakage]: check() returned True" in preflight
     assert [f.kind for f in findings] == ["data_leakage"]
     assert findings[0].source == "skeptic"
-    assert usage.calls == 2
+    assert usage.calls == 4
 
 
 def test_cell_error_is_fed_back_not_raised():
-    llm = MockLLM([json.dumps({"action": "run", "code": "raise ValueError('boom')"}), _finish([])])
+    llm = MockLLM([json.dumps({"action": "run", "code": "raise ValueError('boom')"})] + LOOK + [_finish([])])
     findings, _ = investigate(_task(), _draft(), [], llm)
     assert findings == []
     assert "boom" in llm.calls[1]["messages"][-1]["content"]
+    assert len(llm.calls) == 4  # the failed cell did not count as a look at the data
 
 
 def test_bad_json_retried_once_then_empty():
@@ -100,7 +115,7 @@ def test_bad_json_retried_once_then_empty():
 
 
 def test_bad_json_then_good_json_recovers():
-    llm = MockLLM(["not json", _finish([_finding()])])
+    llm = MockLLM(["not json"] + LOOK + [_finish([_finding()])] * 2)
     findings, _ = investigate(_task(), _draft(), [], llm)
     assert len(findings) == 1
     assert llm.calls[1]["messages"][-1]["content"] == prompts.SKEPTIC_REPAIR
@@ -114,7 +129,8 @@ def test_wrong_shape_json_counts_as_bad():
 
 
 def test_unknown_kind_discarded():
-    llm = MockLLM([_finish([_finding("made_up_kind"), _finding("unit_mismatch"), "junk", {"kind": "data_leakage"}])])
+    fin = _finish([_finding("made_up_kind"), _finding("unit_mismatch"), "junk", {"kind": "data_leakage"}])
+    llm = MockLLM(LOOK + [fin, fin])
     findings, _ = investigate(_task(), _draft(), [], llm)
     assert [f.kind for f in findings] == ["unit_mismatch"]
 
@@ -129,15 +145,17 @@ def test_stops_at_max_steps():
 
 
 def test_prompt_has_no_benchmark_identifiers():
-    llm = MockLLM([_finish([])])
+    llm = MockLLM(LOOK + [_finish([])])
     investigate(_task(), _draft(), [], llm)
     system = llm.calls[0]["system"].lower()
     assert system == prompts.SKEPTIC_SYSTEM.lower()
+    other = "\n".join([*prompts.KIND_CHECKLIST.values(), prompts.SKEPTIC_NOT_YET, prompts.SKEPTIC_PREFLIGHT,
+                       prompts.SKEPTIC_NEED_PROFILE, prompts.SKEPTIC_NEED_TEST, prompts.SKEPTIC_NEED_HOST]).lower()
     banned = set()
     for fid in FAMILY_IDS:
         suffix = fid.split(".", 1)[1]
         banned |= {fid, suffix, suffix.replace("_", " ")}
-    for text in (system, prompts.RECOMPUTE_SYSTEM.lower()):
+    for text in (system, prompts.RECOMPUTE_SYSTEM.lower(), other):
         assert [b for b in sorted(banned) if b in text] == []
 
 
@@ -145,7 +163,53 @@ def test_prompt_demands_restraint_and_specific_evidence():
     s = prompts.SKEPTIC_SYSTEM
     assert "REPORTING NOTHING IS A NORMAL" in s
     assert "discarded" in s
-    assert "rows, columns, identifiers and" in s.replace("\n", " ").replace("  ", " ")
+    flat = " ".join(s.split())
+    assert "rows, columns, groups and identifiers, and quote the numbers, copied exactly as the check cell prints them" in flat
+    assert "finish with an empty findings list" in flat
+
+
+def _host_draft():
+    return Draft(answers={"mean_value": 50.2}, issues=[{"kind": "data_leakage", "evidence": "rows repeat"}],
+                 abstain=False, confidence=0.9, notes="")
+
+
+def test_early_finish_gets_one_pushback():
+    # Finishing without running anything is refused once; the refusal names both missing cells.
+    llm = MockLLM([_finish([])] + LOOK + [_finish([])])
+    findings, usage = investigate(_task(), _draft(), [], llm)
+    assert findings == [] and usage.calls == 4
+    pushback = llm.calls[1]["messages"][-1]["content"]
+    assert pushback == prompts.SKEPTIC_NOT_YET.format(
+        missing="; ".join([prompts.SKEPTIC_NEED_PROFILE, prompts.SKEPTIC_NEED_TEST]))
+    assert sum(m["content"].startswith("The review cannot finish yet") for m in llm.calls[-1]["messages"]) == 1
+
+    # It is asked once, not forever: a model that insists is taken at its word.
+    llm = MockLLM([_finish([]), _finish([])])
+    findings, usage = investigate(_task(), _draft(), [], llm)
+    assert findings == [] and usage.calls == 2
+
+
+def test_thorough_look_at_clean_data_ends_with_no_findings():
+    llm = MockLLM([_run("profile"), _run("test"), _run("test"), _finish([])])
+    findings, usage = investigate(_task(FIX / "dup_clean"), _draft(), [], llm)
+    assert findings == [] and usage.calls == 4
+    assert not any("cannot finish yet" in m["content"] for m in llm.calls[-1]["messages"])
+
+
+def test_draft_issue_is_a_mandatory_item():
+    first_try = _finish([])
+    # Finishing without resolving H1 is refused once, then either resolution is accepted.
+    llm = MockLLM(LOOK + [first_try, _finish([], not_reproduced=["H1"])])
+    findings, usage = investigate(_task(), _host_draft(), [], llm)
+    assert findings == [] and usage.calls == 4
+    assert "H1 [data_leakage]: rows repeat" in llm.calls[0]["messages"][0]["content"]
+    assert llm.calls[3]["messages"][-1]["content"] == prompts.SKEPTIC_NOT_YET.format(
+        missing=prompts.SKEPTIC_NEED_HOST.format(ids="H1"))
+
+    fin = _finish([{**_finding(), "host_issue": "H1"}])
+    llm = MockLLM(LOOK + [fin, fin])
+    findings, usage = investigate(_task(), _host_draft(), [], llm)
+    assert [f.kind for f in findings] == ["data_leakage"] and usage.calls == 4
 
 
 def test_inventory_never_raises(tmp_path):

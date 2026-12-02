@@ -2,6 +2,11 @@
 
 The verdict's action is computed from the gate's results alone. Model output can propose
 findings; it cannot keep one, and it cannot change the action.
+
+Issues the draft raised itself are claims the skeptic must verify (see `referee.skeptic`).
+In gate mode one survives only as a kept finding, that is, when a check cell reproduced it;
+it is then reported with the skeptic's computed evidence, and the draft's answers stand
+unless a kept finding corrects them. A draft issue nobody reproduced is not in the verdict.
 """
 from __future__ import annotations
 
@@ -67,9 +72,17 @@ def _merge_corrections(findings: list[Finding]) -> tuple[dict, bool]:
     return merged, conflict
 
 
-def _gate_action(kept: list[Finding], fields: set[str]) -> tuple[str, dict | None]:
+def _host_kinds(draft: Draft, fields: set[str]) -> set[str]:
+    """Kinds the draft itself raised while still giving a full, non-abstaining answer."""
+    if draft.abstain or not fields <= set(draft.answers or {}):
+        return set()
+    return {i.get("kind") for i in draft.issues or [] if isinstance(i, dict) and i.get("kind")}
+
+
+def _gate_action(kept: list[Finding], fields: set[str], draft: Draft | None = None) -> tuple[str, dict | None]:
     if not kept:
         return "pass", None
+    host_kinds = _host_kinds(draft, fields) if draft is not None else set()
     corrected_kinds = {f.kind for f in kept if f.corrected_answers is not None and _covers(f, fields)}
     for f in kept:
         if f.corrected_answers is not None and _covers(f, fields):
@@ -78,11 +91,17 @@ def _gate_action(kept: list[Finding], fields: set[str]) -> tuple[str, dict | Non
         # when a kept finding of the same kind already supplies the full corrected answers.
         if f.source == "validator" and f.kind in corrected_kinds:
             continue
+        # A kept finding that reproduces an issue the draft raised itself: the draft's answers
+        # were given with that issue in view, so the finding confirms the draft, it does not
+        # overturn it. Without a correction of its own it does not force a withhold.
+        if f.corrected_answers is None and f.kind in host_kinds:
+            continue
         return "withhold", None
     merged, conflict = _merge_corrections(kept)
     if conflict:
         return "withhold", None
-    return "revise", merged
+    # Only confirmed draft issues were kept: the answers stand as drafted.
+    return "revise", merged or dict(draft.answers)
 
 
 def review(
@@ -130,7 +149,7 @@ def review(
     if kept:
         target = Path(out_dir) if out_dir is not None else Path(tempfile.mkdtemp(prefix="referee_capsules_"))
         capsules = write_capsules(kept, workdir, target)
-    action, corrected = _gate_action(kept, set(task.answer_fields))
+    action, corrected = _gate_action(kept, set(task.answer_fields), draft)
     return Verdict(
         action=action,
         findings=kept,

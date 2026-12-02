@@ -97,8 +97,10 @@ def assemble(draft: Draft, verdict: Verdict | None, mode: RefereeMode | None) ->
 
     - mode None / "validators": the host's own draft.
     - "skeptic": the host's revised answers; issues = every skeptic finding (ungated).
-    - "gate": the host's revised answers; issues = kept findings only (the host's own extra issues
-      are removed); abstain = True exactly when the verdict is "withhold".
+    - "gate": the host's revised answers; issues = kept findings only; abstain = True exactly
+      when the verdict is "withhold". The host's own issues are claims the skeptic had to
+      verify: one that a check cell reproduced is among the kept findings and is reported with
+      the skeptic's computed evidence, one that was not reproduced is left out.
     A missing verdict (Referee failed) counts as no findings.
     """
     sub = submission(draft)
