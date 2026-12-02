@@ -1,0 +1,20 @@
+{
+  "sentence": "Across 12 economies over 8 periods, periods in which debt was at or above 90% of output saw average real growth of 0.8% per year.",
+  "stated": 0.8,
+  "data": "examples/claims/synthetic_panel.csv",
+  "spec": {
+    "label": "every row counts equally",
+    "measure": "real_growth_pct",
+    "where": [{"column": "debt_ratio_pct", "op": ">=", "value": 90}],
+    "weighting": "rows",
+    "group": "unit",
+    "exclude": []
+  },
+  "changes": [
+    {"label": "every unit counts equally", "set": {"weighting": "groups"}},
+    {"label": "leave out units U04, U06, U07, U10, U12",
+     "set": {"exclude": [[{"column": "unit", "op": "in", "value": ["U04", "U06", "U07", "U10", "U12"]}]]}},
+    {"label": "threshold at 100% instead of 90%",
+     "set": {"where": [{"column": "debt_ratio_pct", "op": ">=", "value": 100}]}}
+  ]
+}

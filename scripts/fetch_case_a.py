@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import random
 import sys
 import urllib.request
@@ -60,6 +61,54 @@ def blind(raw):
     return panel.sort_values(["unit", "period"]).reset_index(drop=True)[PANEL_COLUMNS]
 
 
+# Rows the original analysis left out, as documented in the published critique
+# (Herndon, Ash and Pollin, 2013): five countries dropped by a spreadsheet range, and the
+# early post-war years of three countries. Written next to the raw file, outside the
+# directory the model reads, as ready-to-run claim files for referee.claims.
+SPREADSHEET_RANGE_COUNTRIES = ["Australia", "Austria", "Belgium", "Canada", "Denmark"]
+EARLY_POSTWAR_LAST_YEAR = {"New Zealand": 1949, "Australia": 1950, "Canada": 1950}
+
+
+def write_claim_files(raw, out_dir: Path) -> list[Path]:
+    codes = unit_codes(raw.dropna(subset=["Country", "Year", "debtgdp", "dRGDP"])["Country"])
+    missing = [c for c in SPREADSHEET_RANGE_COUNTRIES + list(EARLY_POSTWAR_LAST_YEAR) if c not in codes]
+    if missing:
+        raise SystemExit(f"refusing: countries not found in the raw file: {missing}")
+    five = [[{"column": "unit", "op": "in", "value": sorted(codes[c] for c in SPREADSHEET_RANGE_COUNTRIES)}]]
+    early = [[{"column": "unit", "op": "==", "value": codes[c]},
+              {"column": "period", "op": "<=", "value": last - FIRST_YEAR_MINUS_ONE}]
+             for c, last in EARLY_POSTWAR_LAST_YEAR.items()]
+    high = [{"column": "debt_ratio_pct", "op": ">=", "value": 90}]
+    base = {"measure": "real_growth_pct", "where": high, "group": "unit"}
+    common = {"outcome": "mean real growth at or above 90% debt", "unit": "percent per year"}
+    files = {
+        "original.json": {"paper": "Original analysis", "published": -0.1, **common,
+                          "sentence": CLAIM, "source": "exclusions as documented in the 2013 critique",
+                          "spec": {**base, "weighting": "groups", "exclude": five + early,
+                                   "label": "per-unit means, documented exclusions"}},
+        "critique.json": {"paper": "Critique", "published": 2.2, **common,
+                          "sentence": "With all rows restored and every row counted equally, average real growth "
+                                      "at or above 90% debt is 2.2% per year.",
+                          "source": "Herndon, Ash and Pollin (2013)",
+                          "spec": {**base, "weighting": "rows", "exclude": [], "label": "all rows, every row equal"}},
+        "stress_claim.json": {"sentence": CLAIM, "stated": -0.1,
+                              "spec": {**base, "weighting": "rows", "exclude": [], "label": "all rows, every row counts equally"},
+                              "changes": [
+                                  {"label": "every unit counts equally", "set": {"weighting": "groups"}},
+                                  {"label": "leave out the early post-war periods", "set": {"exclude": early}},
+                                  {"label": "leave out the five units", "set": {"exclude": five}},
+                                  {"label": "leave out both sets of rows", "set": {"exclude": five + early}},
+                                  {"label": "leave out both sets of rows and count every unit equally",
+                                   "set": {"exclude": five + early, "weighting": "groups"}}]},
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, body in files.items():
+        (out_dir / name).write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        written.append(out_dir / name)
+    return written
+
+
 def fetch(raw_path: Path, force: bool) -> None:
     if raw_path.exists() and not force:
         return
@@ -85,12 +134,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"refusing: {raw_path} has sha256 {digest}, expected {RAW_SHA256}", file=sys.stderr)
         return 1
 
-    panel = blind(pd.read_csv(raw_path))
+    raw = pd.read_csv(raw_path)
+    panel = blind(raw)
+    args.out.mkdir(parents=True, exist_ok=True)
     panel.to_csv(args.out / "panel.csv", index=False)
+    claim_files = write_claim_files(raw, raw_path.parent / "claims")
     (args.out / "claim.txt").write_text(CLAIM + "\n", encoding="utf-8")
     print(f"raw sha256 {digest}")
     print(f"panel: {len(panel)} rows, {panel['unit'].nunique()} units, "
           f"periods {panel['period'].min()}-{panel['period'].max()} -> {args.out / 'panel.csv'}")
+    print(f"claim files (not for the model): {', '.join(str(p) for p in claim_files)}")
     return 0
 
 
