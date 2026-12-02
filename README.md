@@ -97,7 +97,7 @@ On a fresh machine (macOS or Linux, needs [uv](https://docs.astral.sh/uv/) and g
 git clone https://github.com/SHRESHTHBEHAL/referee.git && cd referee && uv sync && uv run pytest -q
 ```
 
-This installs the harness and the pinned benchmark and runs the offline test suite (361 tests) with no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, the claim calculator, the MCP tools, hosts, runner and statistics.
+The suite is offline and needs no API key. One test skips unless the case A data has been downloaded. The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, the claim calculator, the MCP tools, hosts, runner and statistics.
 
 ### Run it yourself
 
@@ -183,7 +183,7 @@ Referee is an MCP server, so any MCP-capable agent can call it:
 uv run python -m referee.mcp_server --port 8765 --llm gemini:gemini-3.5-flash-lite --mode gate
 ```
 
-Point the agent's MCP config at `http://127.0.0.1:8765/mcp`. It gets four tools: `referee_review`, `referee_recompute`, and two that call no model, `referee_stress` and `referee_compare`. With OpenScience, the plugin in `integrations/openscience/` stops the agent from finishing until it has called `referee_review`. Referee's own skeptic currently runs on Gemini; the model interface is one method (`referee/llm.py`).
+Point the agent's MCP config at `http://127.0.0.1:8765/mcp`. It gets four tools: `referee_review`, `referee_recompute`, and two that call no model, `referee_stress` and `referee_compare`. With OpenScience, the plugin in `integrations/openscience/` stops the agent from finishing until it has called `referee_review`. Referee's own skeptic runs on Gemini (`--llm gemini:<model-id>`) or on any OpenAI-compatible endpoint (`--llm openai:<model-id>`, with `OPENAI_API_KEY` and optionally `OPENAI_BASE_URL`). Only the Gemini client has been run against a live endpoint; the model interface is one method (`referee/llm.py`).
 
 ## How the harness works
 
@@ -284,7 +284,7 @@ claims/            saved claim checks, re-run by CI
 examples/claims/   a synthetic panel and claim you can run
 scripts/           case A fetch and blinding, demo
 docs/              the live page, design, plan, feature notes
-tests/             361 offline tests
+tests/             offline tests, no API key
 ```
 
 ## Honest limitations
@@ -294,7 +294,7 @@ tests/             361 offline tests
 - **No held-out result yet**, and no evidence yet that Referee improves on the baseline for flawed tasks.
 - **One real-world case only**, and it is a recomputation of a known error.
 - **OpenScience overhead.** It sends about 66,000 input tokens for even a trivial task, so cost per task depends on the host as well as the model.
-- **Referee's own skeptic runs on Gemini only.** Other providers need a small client.
+- **Only Gemini has been run live.** The OpenAI-compatible client is tested with a stand-in transport, not against a real endpoint.
 - **The finish gate is OpenScience-only.** Other agents can call the tools, but nothing forces them to.
 
 ## What we used

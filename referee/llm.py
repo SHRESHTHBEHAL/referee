@@ -125,8 +125,80 @@ class GeminiLLM:
         )
 
 
+class _HTTPStatus(Exception):
+    def __init__(self, code: int, body: str):
+        super().__init__(f"HTTP {code}: {body[:300]}")
+        self.code = code
+
+
+def _post_json(url: str, headers: dict, payload: dict, timeout_s: float) -> dict:
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                 headers={"Content-Type": "application/json", **headers}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # noqa: S310 - URL comes from our own config
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise _HTTPStatus(exc.code, exc.read().decode("utf-8", "replace")) from None
+
+
+class OpenAICompatLLM:
+    """Any endpoint that speaks the OpenAI chat-completions format: OpenAI itself, or a local or hosted
+    server that copies it. Uses only the standard library, so it adds no dependency.
+
+    Not yet run against a live endpoint; tested with an injected transport.
+    """
+
+    def __init__(self, model: str, *, api_key: str, base_url: str = "https://api.openai.com/v1",
+                 max_retries: int = 5, price_in: float = 0.0, price_out: float = 0.0, timeout_s: float = 300.0,
+                 post: Callable[[str, dict, dict, float], dict] | None = None,
+                 sleep: Callable[[float], None] = time.sleep, base_delay_s: float = 2.0, max_delay_s: float = 60.0):
+        self.model = model
+        self.name = f"openai:{model}"
+        self.base_url = base_url.rstrip("/")
+        self.max_retries = max_retries
+        self.price_in, self.price_out = price_in, price_out
+        self.timeout_s = timeout_s
+        self._key = api_key
+        self._post = post or _post_json
+        self._sleep = sleep
+        self._base_delay_s, self._max_delay_s = base_delay_s, max_delay_s
+
+    def complete(self, system: str, messages: list[dict], *, json_mode: bool = False) -> LLMResponse:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}]
+                        + [{"role": m["role"], "content": m["content"]} for m in messages],
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        headers = {"Authorization": f"Bearer {self._key}"}
+        start = time.monotonic()
+        attempt = 0
+        while True:
+            try:
+                data = self._post(f"{self.base_url}/chat/completions", headers, payload, self.timeout_s)
+                break
+            except Exception as exc:  # noqa: BLE001 - retry only on retryable status codes
+                if _error_code(exc) not in RETRYABLE_CODES or attempt >= self.max_retries:
+                    raise
+                self._sleep(min(self._base_delay_s * (2 ** attempt), self._max_delay_s))
+                attempt += 1
+        choices = data.get("choices") or [{}]
+        text = (choices[0].get("message") or {}).get("content") or ""
+        usage = data.get("usage") or {}
+        tin, tout = int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
+        return LLMResponse(text=text, usage=Usage(
+            input_tokens=tin, output_tokens=tout,
+            cost_usd=(tin * self.price_in + tout * self.price_out) / 1_000_000,
+            latency_s=time.monotonic() - start, calls=1))
+
+
 def load_llm(spec: str, *, price_in: float = 0.0, price_out: float = 0.0) -> LLM:
-    """`"mock"` or `"gemini:<model-id>"`. Reads GEMINI_API_KEY from the environment or `.env`."""
+    """`"mock"`, `"gemini:<model-id>"` or `"openai:<model-id>"` (any OpenAI-compatible endpoint; set
+    OPENAI_BASE_URL to point elsewhere). Keys are read from the environment or `.env`."""
     if spec == "mock":
         return MockLLM(lambda system, messages: '{"action": "finish", "findings": []}')
     if spec.startswith("gemini:"):
@@ -140,6 +212,18 @@ def load_llm(spec: str, *, price_in: float = 0.0, price_out: float = 0.0) -> LLM
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not set (environment or .env)")
         return GeminiLLM(model, price_in=price_in, price_out=price_out, api_key=key)
+    if spec.startswith("openai:"):
+        model = spec.split(":", 1)[1]
+        if not model:
+            raise ValueError("openai spec needs a model id: openai:<model-id>")
+        from dotenv import load_dotenv
+
+        load_dotenv()
+        key = os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise RuntimeError("OPENAI_API_KEY is not set (environment or .env)")
+        return OpenAICompatLLM(model, api_key=key, price_in=price_in, price_out=price_out,
+                               base_url=os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1")
     raise ValueError(f"unknown LLM spec: {spec!r}")
 
 
