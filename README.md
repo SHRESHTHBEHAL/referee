@@ -1,6 +1,179 @@
 # Referee
 
-roadtoycmu
+**A harness that stops an AI scientist from reporting a result until a skeptic has reproduced every suspected flaw in code.**
 
-Team: Bhauchakka
-Track: 02 Research
+`roadtoycmu` · RTY Buildathon #2 · Track 02 Research · Team Bhauchakka
+
+- **Live link:** not hosted yet. Until it is, the one-command run below works on a fresh machine.
+- **Demo video:** not recorded yet.
+
+**One-command run (macOS or Linux, needs [uv](https://docs.astral.sh/uv/) and git):**
+
+```sh
+git clone https://github.com/SHRESHTHBEHAL/referee.git && cd referee && uv sync && uv run pytest -q
+```
+
+This installs the harness and the pinned benchmark and runs 289 offline tests with no API key (verified from a fresh clone: 288 pass, 1 skips because it needs the case A download). The tests exercise the whole loop with a mock model: validators, skeptic, gate, evidence capsules, hosts, runner and statistics.
+
+**Team:** Shreshth Behal, Ronit Pahuja, Aadhar Gupta
+
+## The problem
+
+AI-scientist agents report results confidently even when the data underneath is broken: wrong units, leaked labels, a confounded comparison, a sample too small to support the claim. The usual fix is a second model that criticises the first. That gives you two opinions, and the critic cries wolf on clean data.
+
+Referee's rule: **a skeptic's doubt counts for nothing until a piece of code proves it.** Every suspected flaw must arrive with a program that reproduces it on the actual data. If it does not reproduce, it is dropped, and no model can overrule that. What survives ships as a pytest file anyone can rerun.
+
+This needs an agent, not a script, because the flaws that matter are analysis-design flaws. Finding them takes investigation: profiling the data, forming a hypothesis, writing a test for it, reading the result.
+
+## How the harness works
+
+```
+evalkit (the only package that imports the benchmark)
+  └─ per task: opaque sandbox dir = asset files only     (no family, domain, variant or seed)
+       └─ host: OpenScience, or our fallback tool-loop agent ── draft ──┐
+            ▲  verdict                                                  ▼
+            └──────────────  referee.review(task, draft)
+                               1 validators  generic file checks        → suspicions
+                               2 skeptic     agent loop, writes cells   → findings + check cell
+                               3 gate        reproduce-or-drop          → findings that reproduced
+                               4 capsules    one pytest file per kept finding
+                               5 verdict     pass / revise / withhold
+       └─ submission → benchmark grading → grades.jsonl → metrics, paired bootstrap, heatmap
+```
+
+**Tools**
+- A Python code sandbox the skeptic uses to investigate and to prove its findings (`referee/sandbox.py`).
+- Generic data validators: units and scale, time order, duplicates, label leakage, corrupt rows (`referee/validators/`).
+- An MCP server exposing `referee_review` and `referee_recompute` to any MCP-capable agent (`referee/mcp_server.py`).
+- A finish-gate plugin for OpenScience: the agent cannot finish until it has called Referee (`integrations/openscience/plugin/`).
+
+**Memory**
+- Within a task, the skeptic's loop carries every cell it ran and what it printed.
+- Across tasks, every run appends to `grades.jsonl` with the submission, tokens, cost, latency and attempts. Runs resume from it and never redo a finished task.
+- Evidence capsules persist each reproduced finding as a runnable pytest file.
+
+**Loop**
+- Draft → validators → skeptic investigates with code → gate re-runs every check → verdict → the host revises or withholds. The model's work is checked by executed code, not by another opinion.
+
+**Guardrails**
+- **Reproduce-or-drop gate** (`referee/gate.py`). A finding is kept only if its check runs and returns true on the data, the numbers it quotes were computed and printed (not typed in), its output changes when the data is perturbed, and, where a repair is supplied, the check turns false on the repaired data.
+- **Confinement.** Check cells run with no network, no API keys, and no access to the original data (macOS seatbelt). The result is read from a channel the cell cannot write to.
+- **Held-out lock.** Nothing can generate or run a held-out task until a pre-registration commit exists. The held-out run takes its design from that commit, runs once, and refuses a dirty tree.
+- **A human can stop it.** Any command that calls a paid model refuses to run without `--live`. Nothing in the harness pushes, posts or publishes.
+- **Honest output.** When Referee cannot produce a trustworthy correction it withholds the answer instead of guessing. Claim recomputation reports only numbers that came out of executed code.
+
+### The four rungs we measure
+
+| Rung | What runs | Issues in the submission come from |
+|---|---|---|
+| 0 | Host + JSON instruction block + uncued prompt | The host's own judgement (the baseline) |
+| 1 | + validators; suspicions shown to the host | The host, having seen the suspicions |
+| 2 | + skeptic; all its findings shown | Skeptic findings, ungated |
+| 3 | + gate (Referee) | Only findings whose cell reproduced |
+
+Same model, seeds, instruction block and output format on every rung, so the baseline cannot lose on formatting.
+
+## Results so far
+
+Measured on development flaw types only, model `gemini-3.5-flash-lite`, host OpenScience 2.0.154 with the in-loop gate. The held-out flaw types have not been run.
+
+| Run | Flawed tasks | Clean tasks |
+|---|---|---|
+| Rung 0, 20 pairs (seeds 0–1) | 18/20 pass, 2 confident-wrong | 18/20 pass, 0 false alarms |
+| Rung 0, 16 pairs (seed 0) | 16/16 pass | 14/16 pass, 1 false alarm |
+| Rung 3, 16 pairs (seed 0) | 14/16 pass, 2 confident-wrong | 15/16 pass, 0 false alarms |
+
+Read plainly:
+
+- **The baseline is strong.** Plain OpenScience was confidently wrong on 2 of 36 flawed development tasks. There is little left for Referee to remove.
+- **Referee did not beat the baseline on flawed tasks in this run; it was slightly worse.** The skeptic on the cheap model stopped after one to three calls without running any code and kept no findings. The gate then removed two correct issues the host had raised itself. A fix (the skeptic must investigate before concluding, and must try to reproduce the host's own issues) is in progress and is not in this repo yet.
+- **Referee did not over-flag clean data**, and removed the one false alarm the baseline raised.
+- **Claim recomputation works on a real case.** Given a blinded panel and the stated claim "average real growth of −0.1% at or above 90% debt", Referee recomputed 2.17% from the raw rows (a gap of 2.27 points; 1.93% with country weighting). This is the published Reinhart-Rogoff spreadsheet error, shown as a recomputation of a known analysis error, not as a discovery.
+
+Cost on the cheap model was about $0.027 and 6 minutes per task.
+
+## How we checked it for bias
+
+Referee reviews data files and numeric claims. It does not rank, score, recommend or simulate people, and it takes no information about any person as input.
+
+What we checked:
+
+- **No protected attributes in any prompt.** We searched every prompt the models see (`referee/prompts.py`, `referee/skeptic.py`, `referee/recompute.py`, `integrations/instruction.py`, `integrations/fallback_host.py`) for gender, caste, religion, race, ethnicity, nationality, age and disability terms. There are none.
+- **The real-world case is blinded by region.** The panel is country-level economic data. Before the model sees it, country names are replaced by shuffled codes (`U01`–`U20`) and years by period numbers, so the model cannot treat one country differently from another. `scripts/fetch_case_a.py` does this, and only the blinded file is placed in the directory the model can read.
+- **No per-group logic.** Referee never branches on task family, domain or identity; a test (`tests/test_boundaries.py`) enforces that it cannot even import the benchmark that holds those labels.
+
+Not done: a test on data about people. If Referee were pointed at such data, its findings would still have to reproduce in code, but we have not evaluated that case.
+
+## Run it
+
+Needs macOS or Linux, [uv](https://docs.astral.sh/uv/), Python 3.12, and Node/npm for OpenScience.
+
+```sh
+uv sync
+uv run pytest -q             # offline; no model calls
+
+# OpenScience, pinned (see integrations/openscience/README.md)
+mkdir -p integrations/openscience/.npm && cd integrations/openscience/.npm
+echo '{"private": true}' > package.json
+npm install --ignore-scripts --no-audit --no-fund @synsci/openscience@2.0.154
+cd -
+
+cp .env.example .env         # then set GEMINI_API_KEY=... (gitignored, never commit it)
+```
+
+Every command that can call a real model refuses to run without `--live`. Each prints its options with `--help`. `<dev>` is the `dev.spec` in `config/models.json`.
+
+```sh
+# 1. Flaw-kind split from benchmark metadata only -> prereg/split.json
+uv run python -m evalkit.cli splits
+
+# 2. Headroom: rung 0 on 20 development twins
+uv run python -m evalkit.cli headroom --n 20 --host openscience --style inloop --model <dev> --referee-model <dev> --live
+
+# 3. Development ladder
+uv run python -m evalkit.cli ladder --split dev --rungs 0,1,2,3 --seeds 3 \
+    --host openscience --style inloop --model <dev> --referee-model <dev> --live
+
+# 4. Pre-registration from the headroom result
+uv run python -m evalkit.cli prereg --headroom runs/headroom/headroom.json --code-commit <hash> \
+    --host openscience --model <dev> --referee-model <dev>
+
+# 5. Held-out run, once, after the pre-registration commit is locked in prereg/LOCK
+uv run python -m evalkit.cli heldout --live
+
+# 6. Report: report.json, report.md and heatmap.png
+uv run python -m evalkit.cli report --run runs/heldout
+```
+
+Real-world case and demo:
+
+```sh
+uv run python -I scripts/fetch_case_a.py              # -> data/realworld/case_a/{panel.csv,claim.txt}
+bash scripts/demo.sh --record runs/demo/case_a.json   # live: calls the model once and saves the result
+bash scripts/demo.sh --replay runs/demo/case_a.json   # offline replay of the same demo
+```
+
+## Integrity rules
+
+- **Held-out lock.** No task of a held-out flaw kind is generated, graded or run unless `prereg/LOCK` names a commit that contains the pre-registration. There is no flag that skips this.
+- **No reading of reference answers.** Referee never imports the benchmark and never sees its reference solvers, graders or hidden fields.
+- **Format-matched baseline.** Rung 0 gets the same instruction block, prompt and model as rung 3.
+- **False alarms are always reported**, next to the headline, along with crash rate.
+
+## Known limits
+
+- **The gate has a known hole** (documented in `referee/gate.py`). A finding with no repair cell whose check is true regardless of the flaw, but prints a real statistic of the data, is still kept. Only the repair counter-test checks that a finding depends on the flaw.
+- **Sandbox confinement is macOS-only.** Elsewhere cells run as plain subprocesses with a timeout and no API keys, without filesystem or network confinement. Each run records which applied.
+- **No held-out result yet**, and no evidence yet that Referee improves on the baseline for flawed tasks.
+- **One real-world case only**, and it is a recomputation of a known error.
+- **OpenScience overhead.** It sends about 66,000 input tokens for even a trivial task, so cost per task depends on the host as well as the model.
+
+## What we used
+
+- [OpenScience](https://github.com/synthetic-sciences/openscience) (Apache-2.0), the AI-scientist agent Referee wraps, pinned at npm `@synsci/openscience@2.0.154`.
+- [sciharnessbench](https://github.com/aayambansal/sciharnessbench) (MIT), the benchmark, pinned at commit `1a931da`.
+- [Reinhart-Rogoff replication data](https://github.com/vincentarelbundock/Reinhart-Rogoff) for the real-world case, downloaded at run time and never committed (the source has no licence file).
+- Google Gemini API (`gemini-3.5-flash-lite`) through `google-genai`.
+- The `mcp` Python SDK, pandas, numpy, matplotlib, pytest, uv.
+
+Design: `docs/superpowers/specs/2026-12-02-referee-design.md`. Plan: `docs/superpowers/plans/2026-12-02-referee.md`.
