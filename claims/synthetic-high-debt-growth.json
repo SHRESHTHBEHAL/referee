@@ -1,0 +1,29 @@
+{
+  "id": "synthetic-high-debt-growth",
+  "sentence": "Across 12 economies over 8 periods, periods in which debt was at or above 90% of output saw average real growth of 0.8% per year.",
+  "source": "examples/claims/synthetic_claim.json",
+  "stated": 0.8,
+  "spec": {
+    "measure": "real_growth_pct",
+    "where": [
+      {
+        "column": "debt_ratio_pct",
+        "op": ">=",
+        "value": 90
+      }
+    ],
+    "weighting": "rows",
+    "group": "unit",
+    "exclude": [],
+    "label": "every row counts equally"
+  },
+  "data": {
+    "path": "examples/claims/synthetic_panel.csv",
+    "sha256": "cc4d15ef1fdca9ca85550c5b8ce2ee019fd10cc694dc763379ffb4d520318a66"
+  },
+  "expected": 1.643929,
+  "n_rows": 28,
+  "n_groups": 11,
+  "tolerance": 0.05,
+  "saved_at": "2026-12-02T11:59:33Z"
+}

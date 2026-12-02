@@ -1,0 +1,13 @@
+name: claims
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run python -m referee.claims.check run claims/
